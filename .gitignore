@@ -21,6 +21,7 @@ web_preview.png
 *.log.tmp
 
 # Credentials & local config
+SESSION_HANDOVER.md
 .env
 .env.*
 credentials.json
