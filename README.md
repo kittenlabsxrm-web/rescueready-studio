@@ -4,7 +4,7 @@ Privacy-first, browser-local pet photo coach, batch cover ranker, slow-adoption 
 
 - **Live App (zero signup, $0 server ML inference):** https://rescueready.kittenlabs.dev
 - **License:** MIT (`LICENSE`)
-- **Planned GitHub Home:** `https://github.com/kittenlabs-dev/rescueready-studio`
+- **GitHub Repository:** `https://github.com/kittenlabsxrm-web/rescueready-studio`
 - **Compliance:** Zero live PetFinder.my scraping; zero physical merchandise; starter archive used strictly offline for training and validation.
 
 ![Engineering Dataflow & Serving](assets/rescueready_engineering_flow.png)
