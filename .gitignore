@@ -1,0 +1,33 @@
+# Kaggle datasets & cached feature matrices (never commit)
+data/
+*.zip
+*.npy
+*.npz
+*.pth
+*.pt
+
+# Python / virtualenvs
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Temp media / render artifacts
+video/tmp/
+video/rescueready_demo_1080p.mp4
+web_preview.png
+*.tmp
+*.log.tmp
+
+# Credentials & local config
+.env
+.env.*
+credentials.json
+kaggle.json
+access_token
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

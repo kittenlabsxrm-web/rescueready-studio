@@ -1,0 +1,37 @@
+[start] device=cuda
+[preload] 2500/9912 in 11.9s
+[preload] 5000/9912 in 24.0s
+[preload] 7500/9912 in 36.2s
+[preload] 9912/9912 in 47.8s
+[paw] Extracting frozen MobileNetV3-Small embeddings...
+[paw][frozen] RMSE=19.164 | r=0.3714 | mean_flag_auc=0.8536
+[paw][finetune] fold 1/5 RMSE=19.649 (40.4s)
+[paw][finetune] fold 2/5 RMSE=19.089 (22.0s)
+[paw][finetune] fold 3/5 RMSE=18.751 (32.0s)
+[paw][finetune] fold 4/5 RMSE=18.993 (21.9s)
+[paw][finetune] fold 5/5 RMSE=19.427 (21.8s)
+[paw][finetune-5fold] RMSE=19.185 | r=0.3698 | mean_flag_auc=0.8294
+[paw] Frozen baseline retained (fine-tune did not beat RMSE by >0.15).
+[onnx] {'onnx_file': 'mobilenetv3_embed.onnx', 'single_file': True, 'embedding_dim': 576, 'size_mb': 3.54, 'parity_max_abs_diff': 1.43e-06, 'mode': 'real_kaggle_trained', 'encoder_variant': 'frozen_mobilenetv3_small'}
+[58k] Streaming 58311 JPEGs directly from zip on cuda...
+[58k] 10240/58311 (17.6%) | 796.3 img/s | skipped=0
+[58k] 20480/58311 (35.1%) | 816.6 img/s | skipped=0
+[58k] 30720/58311 (52.7%) | 831.4 img/s | skipped=0
+[58k] 40960/58311 (70.2%) | 837.2 img/s | skipped=0
+[58k] 51200/58311 (87.8%) | 838.3 img/s | skipped=0
+[58k] DONE 58311 images in 72.2s (807.8 img/s), skipped=0
+[58k] Multi-photo stats: {"encoder_tag": "frozen_mobilenetv3_small", "images_processed": 58311, "images_skipped_corrupt": 0, "pets_with_photo": 14652, "multi_photo_pets": 11577, "suboptimal_cover_ge_3pt_rate": 0.5501, "suboptimal_cover_ge_5pt_rate": 0.4567, "avg_cover_gain_if_reranked_pts": 5.823, "extract_seconds": 72.2}
+[ablation] Fold 1/5 complete
+[ablation] Fold 2/5 complete
+[ablation] Fold 3/5 complete
+[ablation] Fold 4/5 complete
+[ablation] Fold 5/5 complete
+[ablation][baseline] {'accuracy_5class': 0.2654, 'qwk_5class': -0.0297, 'slow_risk_roc_auc': 0.4762, 'slow_risk_brier': 0.2503, 'no_adopt_100d_roc_auc': 0.4623}
+[ablation][tab_text_lr] {'accuracy_5class': 0.3427, 'qwk_5class': 0.2076, 'slow_risk_roc_auc': 0.6341, 'slow_risk_brier': 0.2368, 'no_adopt_100d_roc_auc': 0.6719}
+[ablation][tab_text_lgb] {'accuracy_5class': 0.3506, 'qwk_5class': 0.2309, 'slow_risk_roc_auc': 0.6408, 'slow_risk_brier': 0.2358, 'no_adopt_100d_roc_auc': 0.7022}
+[ablation][image_only_lr] {'accuracy_5class': 0.344, 'qwk_5class': 0.2461, 'slow_risk_roc_auc': 0.6461, 'slow_risk_brier': 0.2337, 'no_adopt_100d_roc_auc': 0.6785}
+[ablation][image_only_lgb] {'accuracy_5class': 0.3372, 'qwk_5class': 0.229, 'slow_risk_roc_auc': 0.6424, 'slow_risk_brier': 0.235, 'no_adopt_100d_roc_auc': 0.6721}
+[ablation][multimodal_lr] {'accuracy_5class': 0.3664, 'qwk_5class': 0.2896, 'slow_risk_roc_auc': 0.6797, 'slow_risk_brier': 0.2259, 'no_adopt_100d_roc_auc': 0.7228}
+[ablation][multimodal_lgb] {'accuracy_5class': 0.369, 'qwk_5class': 0.301, 'slow_risk_roc_auc': 0.6804, 'slow_risk_brier': 0.2256, 'no_adopt_100d_roc_auc': 0.7335}
+[browser-live-mm] GroupKFold Slow-Risk ROC-AUC=0.6604, Brier=0.2305
+[DONE] Total runtime: 339.7s

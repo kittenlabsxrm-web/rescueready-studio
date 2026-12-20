@@ -1,0 +1,602 @@
+(function () {
+  const state = {
+    format: "square",
+    lang: "en",
+    cropMode: "fill",
+    focalY: 0.2,
+    zoom: 1.0,
+    enhance: false,
+    pwywAmount: 3,
+    imageEl: null,
+    appealScore: 50,
+    percentile: 50,
+    priorityTier: "Medium Priority",
+    unlocked: false,
+    receiptId: null,
+    batchItems: [],
+    activeBatchIdx: 0,
+    imageLoadId: 0,
+  };
+
+  const els = {
+    dropzone: document.getElementById("dropzone"),
+    photoInput: document.getElementById("photoInput"),
+    dropPrompt: document.getElementById("dropPrompt"),
+    previewThumb: document.getElementById("previewThumb"),
+    batchStrip: document.getElementById("batchStrip"),
+    batchHead: document.getElementById("batchHead"),
+    batchGrid: document.getElementById("batchGrid"),
+    petName: document.getElementById("petName"),
+    petType: document.getElementById("petType"),
+    petAge: document.getElementById("petAge"),
+    petFee: document.getElementById("petFee"),
+    photoAmt: document.getElementById("photoAmt"),
+    daysWaiting: document.getElementById("daysWaiting"),
+    petVaccinated: document.getElementById("petVaccinated"),
+    petBio: document.getElementById("petBio"),
+    petKeywords: document.getElementById("petKeywords"),
+    qrUrl: document.getElementById("qrUrl"),
+    shelterSelect: document.getElementById("shelterSelect"),
+    appealScore: document.getElementById("appealScore"),
+    appealBar: document.getElementById("appealBar"),
+    appealPercentile: document.getElementById("appealPercentile"),
+    riskTier: document.getElementById("riskTier"),
+    riskNote: document.getElementById("riskNote"),
+    tipsList: document.getElementById("tipsList"),
+    cardCanvas: document.getElementById("cardCanvas"),
+    modelModeBadge: document.getElementById("modelModeBadge"),
+    engineStatusNum: document.getElementById("engineStatusNum"),
+    engineStatusLbl: document.getElementById("engineStatusLbl"),
+    btnSampleDog: document.getElementById("btnSampleDog"),
+    btnSampleCat: document.getElementById("btnSampleCat"),
+    btnDownloadFree: document.getElementById("btnDownloadFree"),
+    btnOpenCheckout: document.getElementById("btnOpenCheckout"),
+    checkoutModal: document.getElementById("checkoutModal"),
+    btnCloseModal: document.getElementById("btnCloseModal"),
+    modalShelter: document.getElementById("modalShelter"),
+    modalAmount: document.getElementById("modalAmount"),
+    modalFee: document.getElementById("modalFee"),
+    modalNet: document.getElementById("modalNet"),
+    btnConfirmSandbox: document.getElementById("btnConfirmSandbox"),
+    receiptBox: document.getElementById("receiptBox"),
+    fundOwnerPane: document.getElementById("fundOwnerPane"),
+    fundShelterPane: document.getElementById("fundShelterPane"),
+    mauRange: document.getElementById("mauRange"),
+    convRange: document.getElementById("convRange"),
+    cacheRange: document.getElementById("cacheRange"),
+    mauLabel: document.getElementById("mauLabel"),
+    convLabel: document.getElementById("convLabel"),
+    cacheLabel: document.getElementById("cacheLabel"),
+    workerCost: document.getElementById("workerCost"),
+    grossFunds: document.getElementById("grossFunds"),
+    netFunds: document.getElementById("netFunds"),
+    focalYRange: document.getElementById("focalYRange"),
+    focalYLabel: document.getElementById("focalYLabel"),
+    zoomRange: document.getElementById("zoomRange"),
+    zoomLabel: document.getElementById("zoomLabel"),
+    framingSliders: document.getElementById("framingSliders"),
+    slidersHint: document.getElementById("slidersHint"),
+    enhanceToggle: document.getElementById("enhanceToggle"),
+  };
+
+  function makeSvgSampleDataUrl(kind) {
+    const isDog = kind === "dog";
+    const bg1 = isDog ? "#FDE68A" : "#DBEAFE";
+    const bg2 = isDog ? "#F59E0B" : "#60A5FA";
+    const emoji = isDog ? "🐶" : "🐱";
+    const title = isDog ? "Sample Rescue Pup" : "Sample Senior Cat";
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="720">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/>
+      </linearGradient></defs>
+      <rect width="900" height="720" fill="url(#g)"/>
+      <circle cx="450" cy="300" r="175" fill="rgba(255,255,255,0.45)"/>
+      <text x="450" y="365" font-size="200" text-anchor="middle">${emoji}</text>
+      <text x="450" y="545" font-family="Segoe UI,Arial" font-size="36" font-weight="700" fill="#132A2E" text-anchor="middle">${title}</text>
+    </svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  function loadImageElement(src, fallbackSrc = null) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve({ img, usedSrc: src });
+      img.onerror = () => {
+        if (fallbackSrc && src !== fallbackSrc) {
+          loadImageElement(fallbackSrc, null).then(resolve, reject);
+        } else {
+          reject(new Error("Image load failed"));
+        }
+      };
+      img.src = src;
+    });
+  }
+
+  function detectSmartFocalY(imgEl) {
+    try {
+      const s = 64;
+      const c = document.createElement("canvas");
+      c.width = s;
+      c.height = s;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(imgEl, 0, 0, s, s);
+      const data = ctx.getImageData(0, 0, s, s).data;
+      const gray = new Float32Array(s * s);
+      for (let i = 0; i < s * s; i++) {
+        gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+      }
+      const x0 = Math.floor(s * 0.2);
+      const x1 = Math.ceil(s * 0.8);
+      let wSum = 0;
+      let ySum = 0;
+      for (let y = 1; y < s - 1; y++) {
+        let rowEnergy = 0;
+        for (let x = x0; x < x1; x++) {
+          const idx = y * s + x;
+          const gx = Math.abs(gray[idx + 1] - gray[idx - 1]);
+          const gy = Math.abs(gray[idx + s] - gray[idx - s]);
+          rowEnergy += gx + gy;
+        }
+        // Emphasize strong subject detail rows over uniform sky/floor
+        const weight = rowEnergy * rowEnergy;
+        wSum += weight;
+        ySum += weight * (y / (s - 1));
+      }
+      if (wSum <= 1e-6) return 0.25;
+      const centroid = ySum / wSum;
+      return Math.min(0.65, Math.max(0.15, centroid - 0.08));
+    } catch (_) {
+      return 0.25;
+    }
+  }
+
+  function syncSlidersState() {
+    const isFit = state.cropMode === "fit";
+    els.focalYRange.disabled = isFit;
+    els.zoomRange.disabled = isFit;
+    if (els.framingSliders) els.framingSliders.classList.toggle("is-disabled", isFit);
+    if (els.slidersHint) els.slidersHint.hidden = !isFit;
+  }
+
+  function applyAutoFraming(imgEl, respectManualCrop = false) {
+    if (!imgEl) return;
+    const smartY = detectSmartFocalY(imgEl);
+    state.focalY = smartY;
+    const pct = Math.round(smartY * 100);
+    els.focalYRange.value = String(pct);
+    els.focalYLabel.textContent = `${pct}%`;
+
+    if (!respectManualCrop) {
+      const iw = imgEl.naturalWidth || imgEl.width || 1;
+      const ih = imgEl.naturalHeight || imgEl.height || 1;
+      const aspect = iw / Math.max(1, ih);
+      const desiredCrop = state.format === "square" && aspect < 0.9 ? "fit" : "fill";
+      state.cropMode = desiredCrop;
+      document.querySelectorAll("[data-crop]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.crop === desiredCrop);
+      });
+    }
+    syncSlidersState();
+  }
+
+  async function loadImageFromSrc(src, fallbackSrc = null) {
+    const loadId = ++state.imageLoadId;
+    try {
+      const { img, usedSrc } = await loadImageElement(src, fallbackSrc);
+      if (loadId !== state.imageLoadId) return;
+      state.imageEl = img;
+      state.manualCropOverride = false;
+      applyAutoFraming(img, false);
+      els.previewThumb.src = usedSrc;
+      els.previewThumb.hidden = false;
+      els.dropPrompt.hidden = true;
+      await recomputeAll(true);
+    } catch (_) {}
+  }
+
+  function renderTips(tips) {
+    els.tipsList.innerHTML = "";
+    tips.forEach((t) => {
+      const li = document.createElement("li");
+      li.className = t.ok ? "tip-ok" : "tip-warn";
+      li.innerHTML = `<span class="tip-badge">${t.ok ? "✓" : "!"}</span><div><strong>${t.label}</strong><div style="font-size:12px;color:#526569">${t.detail}</div></div>`;
+      els.tipsList.appendChild(li);
+    });
+  }
+
+  function renderBatchStrip() {
+    if (!state.batchItems.length) {
+      els.batchStrip.hidden = true;
+      return;
+    }
+    els.batchStrip.hidden = false;
+    els.batchHead.textContent = `Batch Cover Ranker (${state.batchItems.length} photos ranked locally by ONNX)`;
+    els.batchGrid.innerHTML = "";
+    state.batchItems.forEach((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "batch-item" + (idx === state.activeBatchIdx ? " active" : "");
+      const rankLbl = idx === 0 ? "#1 Best Cover" : `#${idx + 1} Backup`;
+      const topWarn = item.result.tips.find((t) => !t.ok);
+      const flagTxt = topWarn ? topWarn.label : "Clean framing";
+      btn.innerHTML = `<img src="${item.src}" alt="${item.name}" /><div class="batch-rank">${rankLbl}</div><div class="batch-meta">${item.result.appeal}/100 · P${item.result.percentile}</div><div class="batch-flag">${flagTxt}</div>`;
+      btn.addEventListener("click", () => {
+        state.activeBatchIdx = idx;
+        state.imageLoadId++;
+        state.imageEl = item.img;
+        state._lastImageEl = item.img;
+        state.manualCropOverride = false;
+        applyAutoFraming(item.img, false);
+        state.appealScore = item.result.appeal;
+        state.percentile = item.result.percentile;
+        els.previewThumb.src = item.src;
+        els.previewThumb.hidden = false;
+        els.dropPrompt.hidden = true;
+        updateScoreDisplay(item.result);
+        renderBatchStrip();
+        recomputeAll(false);
+      });
+      els.batchGrid.appendChild(btn);
+    });
+  }
+
+  async function handleFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/")).slice(0, 8);
+    if (!files.length) return;
+    if (files.length === 1) {
+      state.batchItems = [];
+      renderBatchStrip();
+      const reader = new FileReader();
+      reader.onload = () => loadImageFromSrc(reader.result);
+      reader.readAsDataURL(files[0]);
+      return;
+    }
+
+    els.batchStrip.hidden = false;
+    els.batchHead.textContent = `Analyzing ${files.length} photos locally with ONNX...`;
+    els.batchGrid.innerHTML = "";
+
+    const loaded = [];
+    for (const file of files) {
+      const dataUrl = await new Promise((resolve) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.readAsDataURL(file);
+      });
+      const { img } = await loadImageElement(dataUrl);
+      const result = await window.RescueReadyInference.analyzeImage(img);
+      loaded.push({ name: file.name, src: dataUrl, img, result });
+    }
+    loaded.sort((a, b) => b.result.rawScore - a.result.rawScore || b.result.appeal - a.result.appeal);
+    state.batchItems = loaded;
+    state.activeBatchIdx = 0;
+    const best = loaded[0];
+    state.imageLoadId++;
+    state.imageEl = best.img;
+    state._lastImageEl = best.img;
+    state.manualCropOverride = false;
+    applyAutoFraming(best.img, false);
+    state.appealScore = best.result.appeal;
+    state.percentile = best.result.percentile;
+    els.previewThumb.src = best.src;
+    els.previewThumb.hidden = false;
+    els.dropPrompt.hidden = true;
+    els.photoAmt.value = String(loaded.length);
+    updateScoreDisplay(best.result);
+    renderBatchStrip();
+    recomputeAll(false);
+  }
+
+  function formatOrdinal(n) {
+    const v = Math.round(Number(n) || 0);
+    const mod100 = v % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${v}th`;
+    const mod10 = v % 10;
+    if (mod10 === 1) return `${v}st`;
+    if (mod10 === 2) return `${v}nd`;
+    if (mod10 === 3) return `${v}rd`;
+    return `${v}th`;
+  }
+
+  function updateScoreDisplay(res) {
+    state.appealScore = res.appeal;
+    state.percentile = res.percentile || 50;
+    state.lastVisualResult = res;
+    els.appealScore.textContent = String(res.appeal);
+    els.appealBar.style.width = `${res.appeal}%`;
+    const ref = window.RescueReadyInference.state.heads?.reference_distribution;
+    const meanLbl = ref && ref.target_mean ? Math.round(ref.target_mean) : 38;
+    els.appealPercentile.textContent = `Higher than ${state.percentile}% of 9,912 rescue photos (avg: ${meanLbl}; triage proxy only)`;
+    renderTips(res.tips);
+  }
+
+  function parseKeywords() {
+    return (els.petKeywords.value || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 4);
+  }
+
+  let analyzeRunId = 0;
+
+  async function recomputeAll(imageChanged = false) {
+    const runId = ++analyzeRunId;
+    if (state.imageEl && (imageChanged === true || !state._lastImageEl || state._lastImageEl !== state.imageEl)) {
+      state._lastImageEl = state.imageEl;
+      const res = await window.RescueReadyInference.analyzeImage(state.imageEl);
+      if (runId !== analyzeRunId) return;
+      updateScoreDisplay(res);
+    }
+
+    const adopt = window.RescueReadyInference.predictAdoptionPriority({
+      type: Number(els.petType.value),
+      ageMonths: Number(els.petAge.value) || 1,
+      fee: Number(els.petFee.value) || 0,
+      photoAmt: Number(els.photoAmt.value) || 1,
+      vaccinated: Number(els.petVaccinated.value),
+      bio: els.petBio.value,
+      visual: state.lastVisualResult || null,
+    });
+    state.priorityTier = adopt.tier;
+    els.riskTier.textContent = adopt.tier;
+    els.riskNote.textContent = adopt.note;
+
+    const shelterLabel = els.shelterSelect.options[els.shelterSelect.selectedIndex].text.replace(/\s*\(.*\)$/, "");
+    window.RescueReadyCard.drawAdoptionCard(els.cardCanvas, {
+      format: state.format,
+      lang: state.lang,
+      cropMode: state.cropMode,
+      focalY: state.focalY,
+      zoom: state.zoom,
+      enhance: state.enhance,
+      imageEl: state.imageEl,
+      appealScore: state.appealScore,
+      priorityTier: state.priorityTier,
+      daysWaiting: Number(els.daysWaiting.value) || 0,
+      keywords: parseKeywords(),
+      qrUrl: els.qrUrl.value.trim(),
+      petName: els.petName.value.trim(),
+      petType: els.petType.value,
+      ageMonths: Number(els.petAge.value) || 1,
+      fee: Number(els.petFee.value) || 0,
+      vaccinated: els.petVaccinated.value,
+      bio: els.petBio.value.trim(),
+      shelterLabel,
+      unlocked: state.unlocked,
+    });
+  }
+
+  function downloadCard(suffix) {
+    const a = document.createElement("a");
+    const slug = (els.petName.value || "pet").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    a.download = `rescueready-${slug}-${state.format}-${state.lang}-${suffix}.png`;
+    a.href = els.cardCanvas.toDataURL("image/png");
+    a.click();
+  }
+
+  function updatePwywModal() {
+    const amt = state.pwywAmount;
+    const fee = amt * 0.029 + 0.30;
+    const net = Math.max(0, amt - fee);
+    els.modalAmount.textContent = `$${amt.toFixed(2)} USD`;
+    els.modalFee.textContent = `~$${fee.toFixed(2)} USD`;
+    els.modalNet.textContent = `~$${net.toFixed(2)} USD`;
+  }
+
+  function updateCostCalc() {
+    const mau = Number(els.mauRange.value);
+    const conv = Number(els.convRange.value) / 100;
+    const cache = Number(els.cacheRange.value) / 100;
+    const paidOrders = mau * conv;
+    const gross = paidOrders * 3.0;
+    const stripeFees = paidOrders * 0.39;
+    const workerCost = Math.max(0.02, (mau / 1000) * (1 - cache) * 0.14);
+    const net = Math.max(0, gross - stripeFees - workerCost);
+
+    els.mauLabel.textContent = mau.toLocaleString();
+    els.convLabel.textContent = `${(conv * 100).toFixed(1)}%`;
+    els.cacheLabel.textContent = `${Math.round(cache * 100)}%`;
+    els.workerCost.textContent = `$${workerCost.toFixed(2)} / mo`;
+    els.grossFunds.textContent = `$${gross.toFixed(2)} / mo`;
+    els.netFunds.textContent = `$${net.toFixed(2)} / mo`;
+  }
+
+  // Wire events
+  els.photoInput.addEventListener("change", (e) => handleFiles(e.target.files));
+
+  ["dragover", "dragenter"].forEach((ev) =>
+    els.dropzone.addEventListener(ev, (e) => { e.preventDefault(); els.dropzone.classList.add("dragover"); })
+  );
+  ["dragleave", "drop"].forEach((ev) =>
+    els.dropzone.addEventListener(ev, (e) => { e.preventDefault(); els.dropzone.classList.remove("dragover"); })
+  );
+  els.dropzone.addEventListener("drop", (e) => handleFiles(e.dataTransfer?.files));
+
+  els.btnSampleDog.addEventListener("click", () => {
+    state.batchItems = [];
+    renderBatchStrip();
+    els.petName.value = "Barnaby";
+    els.petType.value = "1";
+    els.petAge.value = "14";
+    els.petFee.value = "100";
+    els.photoAmt.value = "4";
+    els.daysWaiting.value = "18";
+    els.petVaccinated.value = "1";
+    els.petKeywords.value = "Playful, Good w/ Kids, Vaccinated, Solo Hero";
+    els.petBio.value = "Playful vaccinated pup who loves morning walks, belly rubs, and gentle kids.";
+    loadImageFromSrc("./samples/sample-dog.jpg", makeSvgSampleDataUrl("dog"));
+  });
+
+  els.btnSampleCat.addEventListener("click", () => {
+    state.batchItems = [];
+    renderBatchStrip();
+    els.petName.value = "Mochi";
+    els.petType.value = "2";
+    els.petAge.value = "78";
+    els.petFee.value = "0";
+    els.photoAmt.value = "1";
+    els.daysWaiting.value = "47";
+    els.petVaccinated.value = "1";
+    els.petKeywords.value = "Gentle, Senior Sweetheart, Indoor Calm, Vaccinated";
+    els.petBio.value = "Calm senior tabby who prefers sunny windowsills and quiet homes.";
+    loadImageFromSrc("./samples/sample-cat.jpg", makeSvgSampleDataUrl("cat"));
+  });
+
+  document.querySelectorAll(".chip-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kw = btn.dataset.kw;
+      const cur = parseKeywords();
+      if (!cur.includes(kw)) {
+        if (cur.length >= 4) cur.shift();
+        cur.push(kw);
+        els.petKeywords.value = cur.join(", ");
+        recomputeAll(false);
+      }
+    });
+  });
+
+  [
+    els.petName,
+    els.petType,
+    els.petAge,
+    els.petFee,
+    els.photoAmt,
+    els.daysWaiting,
+    els.petVaccinated,
+    els.petBio,
+    els.petKeywords,
+    els.qrUrl,
+    els.shelterSelect,
+  ].forEach((el) => el.addEventListener("input", () => recomputeAll(false)));
+
+  document.querySelectorAll("[data-format]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-format]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.format = btn.dataset.format;
+      if (state.imageEl && !state.manualCropOverride) {
+        applyAutoFraming(state.imageEl, false);
+      }
+      recomputeAll(false);
+    });
+  });
+
+  document.querySelectorAll("[data-lang]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-lang]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.lang = btn.dataset.lang;
+      recomputeAll(false);
+    });
+  });
+
+  document.querySelectorAll("[data-crop]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-crop]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.cropMode = btn.dataset.crop;
+      state.manualCropOverride = true;
+      syncSlidersState();
+      recomputeAll(false);
+    });
+  });
+
+  els.focalYRange.addEventListener("input", () => {
+    state.focalY = Number(els.focalYRange.value) / 100;
+    els.focalYLabel.textContent = `${els.focalYRange.value}%`;
+    recomputeAll(false);
+  });
+  els.zoomRange.addEventListener("input", () => {
+    state.zoom = Number(els.zoomRange.value) / 100;
+    els.zoomLabel.textContent = `${state.zoom.toFixed(2)}x`;
+    recomputeAll(false);
+  });
+  els.enhanceToggle.addEventListener("change", () => {
+    state.enhance = els.enhanceToggle.checked;
+    recomputeAll(false);
+  });
+
+  document.querySelectorAll("[data-fundtab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-fundtab]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const owner = btn.dataset.fundtab === "owner";
+      els.fundOwnerPane.hidden = !owner;
+      els.fundShelterPane.hidden = owner;
+    });
+  });
+
+  document.querySelectorAll("[data-amount]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-amount]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.pwywAmount = Number(btn.dataset.amount);
+      updatePwywModal();
+    });
+  });
+
+  els.btnDownloadFree.addEventListener("click", () => downloadCard("shelter-free"));
+  els.btnOpenCheckout.addEventListener("click", () => {
+    els.modalShelter.textContent = els.shelterSelect.options[els.shelterSelect.selectedIndex].text.replace(/\s*\(.*\)$/, "");
+    els.receiptBox.hidden = true;
+    updatePwywModal();
+    els.checkoutModal.hidden = false;
+  });
+  els.btnCloseModal.addEventListener("click", () => { els.checkoutModal.hidden = true; });
+  els.btnConfirmSandbox.addEventListener("click", () => {
+    state.unlocked = true;
+    state.receiptId = `RR-SANDBOX-${Date.now().toString(36).toUpperCase()}`;
+    const amt = state.pwywAmount;
+    const net = Math.max(0, amt - (amt * 0.029 + 0.30));
+    els.receiptBox.hidden = false;
+    els.receiptBox.textContent = `Simulated receipt verified: ${state.receiptId}. Est. ~$${net.toFixed(2)} net (varies by region) attributed to ${els.modalShelter.textContent}. Exporting high-res pack now.`;
+    recomputeAll(false);
+    downloadCard("supporter-pack");
+  });
+
+  document.querySelectorAll("[data-archtab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-archtab]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const imgEl = document.getElementById("archImg");
+      if (!imgEl) return;
+      const srcMap = {
+        eng: "./assets/engineering-flow.png",
+        cmp: "./assets/model-comparison.png",
+        sys: "./assets/system-design.png",
+      };
+      const altMap = {
+        eng: "RescueReady Studio Engineering Dataflow & Serving Diagram",
+        cmp: "RescueReady Studio Model Performance Comparison Charts",
+        sys: "RescueReady Studio System Architecture Overview",
+      };
+      const key = btn.dataset.archtab;
+      imgEl.src = srcMap[key] || srcMap.eng;
+      imgEl.alt = altMap[key] || altMap.eng;
+    });
+  });
+
+  [els.mauRange, els.convRange, els.cacheRange].forEach((r) => r.addEventListener("input", updateCostCalc));
+
+  // Boot
+  window.RescueReadyInference.tryLoadModels().then((mode) => {
+    if (mode === "onnx_ready") {
+      const isReal = window.RescueReadyInference.state.dataMode === "real_kaggle_data";
+      els.modelModeBadge.textContent = isReal
+        ? "ONNX Model Ready (Browser-Local)"
+        : "ONNX Ready (Smoke Weights)";
+      els.engineStatusNum.textContent = "On-Device AI";
+      els.engineStatusLbl.textContent = isReal
+        ? "MobileNetV3 + Multimodal Risk running locally"
+        : "MobileNetV3 ONNX active (awaiting real Kaggle training)";
+    } else if (mode === "json_heads_loaded") {
+      els.modelModeBadge.textContent = "JSON Heads Loaded (Awaiting ONNX Encoder)";
+      els.engineStatusNum.textContent = "Hybrid";
+      els.engineStatusLbl.textContent = "Adoption model loaded; awaiting real image weights";
+    }
+    updateCostCalc();
+    updatePwywModal();
+    loadImageFromSrc("./samples/sample-cat.jpg", makeSvgSampleDataUrl("cat"));
+  });
+})();

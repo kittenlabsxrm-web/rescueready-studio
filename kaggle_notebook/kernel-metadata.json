@@ -1,0 +1,16 @@
+{
+  "id": "kittenlabs/rescueready-studio-pet-photo-coach",
+  "title": "RescueReady Studio Pet Photo Coach",
+  "code_file": "rescueready-studio-pet-photo-coach.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": false,
+  "enable_internet": false,
+  "dataset_sources": [],
+  "competition_sources": [
+    "petfinder-ai-fur-good"
+  ],
+  "kernel_sources": [],
+  "model_sources": []
+}

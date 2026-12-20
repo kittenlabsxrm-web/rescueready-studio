@@ -1,0 +1,103 @@
+# RescueReady Studio: Zero-Inference-Cost Multimodal Pet Photo Coach & Honest Digital Fundraising
+
+**Live Working App:** https://rescueready.kittenlabs.dev (no signup, 100% browser-local ONNX)  
+**Target Awards:** Main Track + Budget Deployment Award ($5,000)  
+**Planned Open-Source License:** MIT / Apache-2.0 (both ML pipeline and web app)  
+**Compliance:** Zero live PetFinder.my scraping; zero physical merchandise; all starter data used strictly offline for training and honest evaluation.
+
+---
+
+## 1. Problem & Real-World Motivation
+
+Small animal shelters and independent rescuers rarely have budget for cloud GPU APIs, photo editors, or paid social tools. Yet photo presentation matters directly to adoption discovery. Streaming all **58,311 adoption JPEGs** from the official PetFinder.my starter archive revealed a striking practical insight:
+
+- Across **11,577 multi-photo pet listings**, **55.01%** had a secondary photo (`-2.jpg` or later) scoring **at least 3 Pawpularity proxy points higher** than the chosen cover photo (`-1.jpg`), and **45.67%** scored at least 5 points higher (average cover gain: **+5.823 points**).
+
+RescueReady Studio puts a privacy-first, multilingual photo coach, batch cover ranker, slow-adoption risk screener, and QR-ready adoption card studio directly in any rescuer's browser at **$0.00 server ML inference cost**.
+
+---
+
+## 2. System Architecture
+
+![RescueReady Studio Engineering Dataflow](https://rescueready.kittenlabs.dev/assets/engineering-flow.png)
+
+![RescueReady Studio Model Performance Comparison](https://rescueready.kittenlabs.dev/assets/model-comparison.png)
+
+1. **Offline Training (RTX 5070 / Kaggle Notebook):** Trains and benchmarks lightweight vision encoders on `9,912` Pawpularity photos, then streams all `58,311` AdoptionPrediction JPEGs directly from the starter zip to run leak-free multimodal `GroupKFold(RescuerID)` ablations on `14,993` pet profiles.
+2. **Zero-Cost Edge Delivery (Cloudflare Workers Static Assets):** Serves one self-contained `3.54 MB` `mobilenetv3_embed.onnx` encoder plus compact JSON heads (`~4.0 MB` total payload, cached in the browser after first load).
+3. **Browser-Local Studio (`onnxruntime-web` WASM):** Volunteers drop 1 to 8 fresh pet photos. All resizing, ImageNet normalization, `576-d` embedding extraction, batch cover ranking, 12 composition diagnostics, multimodal slow-adoption risk scoring, smart non-cropping framing, QR encoding, and PNG card export run strictly on-device. **0 bytes of raw pet photos leave the device.**
+
+---
+
+## 3. Data Science, Modeling & Leak-Free Validation
+
+### A. Frozen vs Multi-Task Fine-Tuning (Pawpularity, `n = 9,912`, 5-Fold KFold)
+We compared frozen `MobileNetV3-Small` features (`Ridge + 12 Logistic heads`) against multi-task fine-tuning (last 5 blocks unfrozen, `HuberLoss + 0.35 * BCEWithLogitsLoss`, AMP fp16, 5 epochs/fold):
+- **Frozen `MobileNetV3-Small`:** `RMSE 19.164` (vs `20.592` mean baseline), `r = 0.3714`, 12-flag mean `ROC-AUC = 0.8536`.
+- **Multi-Task Fine-Tuned:** `RMSE 19.185`, `r = 0.3698`, mean `ROC-AUC = 0.8294`.
+
+We enforced an honest CV gate and retained the **Frozen** encoder. Exported as a single self-contained ONNX file (`3.54 MB`, no external `.data` sidecar), PyTorch vs ONNX Runtime parity measured **`max_abs_diff = 1.43e-06`**.
+
+### B. 5-Backbone Pareto Frontier (Accuracy vs Browser ONNX Size)
+To verify whether a stronger vision model fits browser deployment better, we benchmarked five pretrained backbones on the exact same 5-Fold KFold split (tuning Ridge `alpha` in `{200, 500, 1500, 3000, 6000}` inside CV):
+
+| Backbone | Params | FP32 / INT8 ONNX | Best Alpha | RMSE (vs 20.592) | Pearson r | 12-Flag Mean AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| **MobileNetV3-Small (Deployed)** | 0.93M | 3.54 / 1.02 MB | 3000 | 19.048 | 0.3798 | **0.8536** |
+| MobileNetV3-Large | 2.97M | 11.32 / 3.01 MB | 6000 | 18.761 | 0.4122 | 0.8352 |
+| EfficientNet-B0 | 4.01M | 15.26 / 4.10 MB | 6000 | 18.573 | 0.4318 | 0.8254 |
+| ConvNeXt-Tiny (Ref ceiling) | 27.82M | 106.18 / 26.86 MB | 6000 | 18.335 | 0.4555 | 0.8696 |
+| Swin-T (Ref ceiling) | 27.52M | 107.26 / 29.28 MB | 6000 | 18.311 | 0.4579 | 0.8688 |
+
+Key finding: `MobileNetV3-Small` achieves **higher 12-flag composition ROC-AUC (`0.8536`)** than both `MobileNetV3-Large` (`0.8352`) and `EfficientNet-B0` (`0.8254`) while remaining **30x smaller** than the 28M-parameter teacher models (`106-107 MB`), and within `0.016` AUC of the ceiling. Key composition AUCs include `Collage 0.9815`, `Info 0.9442`, `Human 0.9393`, `Near 0.9251`, `Occlusion 0.9178`, `Group 0.8802`, `Subject Focus 0.8801`, `Face 0.8325`, `Accessory 0.8052`, `Blur 0.7763`, and `Eyes 0.7710`.
+
+### C. 58,311-Photo Multimodal `AdoptionSpeed` Ablation (`n = 14,993`)
+Using strict **5-Fold `GroupKFold(RescuerID)`** (all photos of every pet stay in the same fold; all scalers, OHE, TF-IDF, and 32-component PCA fit strictly inside each training fold), we compared four feature sets:
+
+| Model / Feature Set | 5-Class Acc | QWK | Slow-Risk (`>=3`) AUC | Brier | No-Adopt (`==4`) AUC |
+|---|---:|---:|---:|---:|---:|
+| Prior / Majority Baseline | 0.2654 | -0.0297 | 0.4762 | 0.2503 | 0.4623 |
+| Tabular + TF-IDF (Logistic) | 0.3427 | 0.2076 | 0.6341 | 0.2368 | 0.6719 |
+| Tabular + TF-IDF (LightGBM) | 0.3506 | 0.2309 | 0.6408 | 0.2358 | 0.7022 |
+| Image-Only 58.3k (Logistic) | 0.3440 | 0.2461 | 0.6461 | 0.2337 | 0.6785 |
+| **Full Multimodal (LightGBM)** | **0.3690** | **0.3010** | **0.6804** | **0.2256** | **0.7335** |
+| **Live Browser Risk (JSON)** | n/a | n/a | **0.6604** | **0.2305** | n/a |
+
+Adding visual features from all `58,311` photos boosted LightGBM **QWK by +0.0701**, **Slow-Adoption Risk AUC by +0.0396**, and **100-day Unadopted Risk AUC by +0.0313**. The live browser app uses a compact `~4 KB` JSON multimodal model (`AUC 0.6604`) that fuses pet metadata with the live ONNX hero score and 7 real-time visual flags.
+
+### D. Honest Error Analysis & Modeling Caveats
+- Subgroup RMSEs expose real failure modes: `Collage=1` (`19.752` vs `19.134`) and `Eyes=0` (`20.341` vs `18.804`) carry higher error than clean close-ups.
+- Rare composition flags (`Action 1.0%`, `Subject Focus 2.76%`, `Accessory 6.78%`) caused noisy false warnings under flat `0.50` thresholds; we replaced those with base-rate-calibrated thresholds so the app surfaces genuine risks such as `Group`, `Blur`, and `Occlusion`.
+- **Important caveat:** Predicted `Pawpularity` and `Slow-Adoption Risk` are practical triage proxies. They are **not** proven direct donation-uplift causality without a live shelter pilot. Reference percentiles use exact 101-point empirical OOF quantiles strictly for distribution context (dataset mean `38.039`).
+
+---
+
+## 4. Product UX & Digital Fundraising Model
+
+RescueReady Studio ships working end-to-end features tested on fresh images:
+- **Batch Multi-Photo Cover Ranker:** Drop up to 8 photos; local ONNX ranks `#1 Best Cover / #2 Backup` and flags composition risks.
+- **Non-Cropping Smart Card Framing:** Auto-detects portrait photos (`aspect < 0.90`) on `Square 1:1` and switches to `Full Photo (No Crop)` with blurred matching backdrop and soft shadow. Landscape images use `detectSmartFocalY` plus manual Focal Y, Zoom, and one-click lighting enhancement.
+- **Storytelling & Localization:** Displays optional `Days in Shelter`, 4 editable personality keyword chips, a live client-side scannable QR code (`qrcode.js`), and one-click **English / Bahasa Melayu / Chinese** templates (`Square 1:1` & `Story 9:16` PNG exports).
+- **Digital Fundraising (Zero Pay-to-Boost on Shelters):** Core shelter tools and QR cards remain free forever. Revenue flows from two honest paths (payment checkout simulated in sandbox, clearly labeled):
+  1. **Pay-What-You-Want Supporter Packs (`$3 / $10 / $25`):** Pet lovers unlock high-res watermark-free card packs; net proceeds route to allowlisted verified rescues (regional processor and FX fees disclosed transparently, never hard-promising a single global net figure).
+  2. **Sponsor-Funded Credit Batches:** Local pet shops/vets sponsor batches of shelter cards with a subtle footer attribution.
+- **Anti-Abuse Controls:** Shelter beneficiary allowlist, idempotent receipt verification, zero rewards for clicks/likes/shares, and strict prohibition of presenting 2019 historical archive photos as currently adoptable pets. Live adoptable catalogs require fresh shelter-uploaded CSV/JSON feeds with `updated_at` and `expires_at` expiry checks.
+
+---
+
+## 5. Operating Cost Per 1,000 Monthly Active Users
+
+| Line Item | Est. Cost / 1k MAU | Notes |
+|---|---:|---|
+| Server ML Inference | **$0.00** | 100% browser-local `onnxruntime-web` WASM |
+| Static Hosting & CDN | **$0.00** | ~4.0 MB cached bundle (~4.0 GB first-visit transfer, within Cloudflare free tier) |
+| Optional Receipt Worker | ~$0.02 | Idempotent allowlist verification for paid supporter packs |
+| **Total Infra Cost** | **~$0.02 / mo** | Zero GPU bills as usage scales |
+| Payment Processing | Paid orders only | Regional card/FPX fees apply strictly to voluntary paid packs |
+
+---
+
+## 6. Reproducibility & Next Steps
+- **Live Demo:** https://rescueready.kittenlabs.dev
+- **Full Experiment Logs:** `experiments/EXPERIMENT_HISTORY.md`, `experiments/backbone_pareto.json`, `experiments/run_02_metrics_report.json`
+- **Next Milestones Before Close:** Publish the attached reproducible Kaggle Notebook, recruit 1 to 2 small rescues for honest real-world pilot feedback, and release source code under MIT / Apache-2.0.

@@ -1,0 +1,45 @@
+{
+  "project": "RescueReady Studio",
+  "competition": "petfinder-ai-fur-good",
+  "hardware": "NVIDIA GeForce RTX 5070",
+  "runs": [
+    {
+      "id": "run_01_v1_frozen",
+      "date": "2026-12-20",
+      "script": "ml/train_rescueready.py",
+      "pawpularity_ridge_rmse": 19.165,
+      "adoption_lgb_qwk_tab_tfidf": 0.2358,
+      "onnx_size_mb": 3.54,
+      "onnx_parity_max_abs_diff": 2.8e-06
+    },
+    {
+      "id": "run_02_v21_multimodal_58k",
+      "date": "2026-12-20",
+      "script": "ml/train_multimodal_v2.py",
+      "log_file": "experiments/run_02_v21_multimodal_58k.log",
+      "metrics_file": "experiments/run_02_metrics_report.json",
+      "pawpularity_frozen_rmse": 19.164,
+      "pawpularity_finetuned_rmse": 19.185,
+      "pawpularity_winner": "frozen_mobilenetv3_small",
+      "images_streamed_from_zip": 58311,
+      "suboptimal_cover_ge_3pt_rate": 0.5501,
+      "avg_cover_gain_if_reranked_pts": 5.823,
+      "tab_text_lgb_qwk": 0.2309,
+      "multimodal_lgb_qwk": 0.301,
+      "multimodal_lgb_slow_risk_auc": 0.6804,
+      "multimodal_lgb_no_adopt_100d_auc": 0.7335,
+      "browser_live_mm_slow_risk_auc": 0.6604,
+      "onnx_size_mb": 3.54,
+      "onnx_parity_max_abs_diff": 1.43e-06
+    },
+    {
+      "id": "run_03_backbone_pareto",
+      "date": "2026-12-20",
+      "script": "ml/benchmark_backbones.py",
+      "log_file": "experiments/run_03_backbone_pareto.log",
+      "results_file": "experiments/backbone_pareto.json",
+      "deployed_browser_winner": "mobilenet_v3_small",
+      "reason": "Highest 12-flag composition ROC-AUC (0.8536) among browser-class models (<16MB FP32), beating mobilenet_v3_large (0.8352) and efficientnet_b0 (0.8254), and within 0.016 AUC of 30x-larger convnext_tiny (106 MB) and swin_t (107 MB)."
+    }
+  ]
+}

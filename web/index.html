@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RescueReady Studio | Zero-Cost Pet Photo Coach & Adoption Cards</title>
+  <meta name="description" content="Privacy-first, browser-local ONNX pet photo coach and adoption card studio built for PetFinder.my AI Fur Good. $0 server inference per 1,000 users." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="logo-mark" aria-hidden="true">🐾</div>
+        <div>
+          <div class="brand-name">RescueReady Studio</div>
+          <div class="brand-sub">PetFinder.my AI Fur Good · Budget Deployment Prototype</div>
+        </div>
+      </div>
+      <div class="trust-pills">
+        <span class="pill pill-green">● $0 Server Inference</span>
+        <span class="pill pill-navy">100% Browser-Local</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow">Built for Shelters, Individual Rescuers & Pet Owners</div>
+        <h1>Better adoption photos & shareable cards, running at <span>$0.00 inference cost</span>.</h1>
+        <p class="hero-lead">
+          Photos never leave your device. Analyze framing, lighting, and blur locally in the browser, prioritize slow-adoption pets with our validated risk model, and export high-contrast adoption cards with shelter-direct fundraising links.
+        </p>
+        <div class="caveat-banner">
+          <strong>Honest Modeling Note:</strong> Predicted photo appeal (<code>Pawpularity</code>) and <code>AdoptionSpeed</code> risk are practical triage proxies for rescuers, not proven direct donation uplift without a live shelter pilot.
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div class="stat-card">
+          <div class="stat-num" id="engineStatusNum">Preview</div>
+          <div class="stat-lbl" id="engineStatusLbl">Loading local ONNX model (runs inside your browser)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">$0.02</div>
+          <div class="stat-lbl">Est. total infra cost per 1,000 monthly users</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">0 Photos</div>
+          <div class="stat-lbl">Uploaded to any cloud server (100% on-device)</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="workspace-grid">
+      <!-- Left: Analyzer & Inputs -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>1. Analyze Pet Photo (Local Only)</h2>
+          <span class="mode-badge" id="modelModeBadge">Heuristic Preview · ONNX Ready</span>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="photoInput">
+          <input id="photoInput" type="file" accept="image/*" multiple hidden />
+          <div id="dropPrompt">
+            <div class="drop-icon">📷</div>
+            <div class="drop-title">Drop 1 to 8 pet photos or click to choose</div>
+            <div class="drop-sub">Processed strictly in your browser via ONNX Runtime Web (batch cover ranking supported)</div>
+          </div>
+          <img id="previewThumb" alt="Uploaded pet preview" hidden />
+        </label>
+
+        <div id="batchStrip" class="batch-strip" hidden>
+          <div class="batch-head" id="batchHead">Batch Cover Ranker (click any photo to use)</div>
+          <div class="batch-grid" id="batchGrid"></div>
+        </div>
+
+        <div class="sample-row">
+          <span>Quick test:</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSampleDog">Load Sample Dog Card</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSampleCat">Load Sample Senior Cat</button>
+        </div>
+
+        <div class="scores-strip scores-top">
+          <div class="score-box">
+            <div class="score-k">Cover Photo Score</div>
+            <div class="score-v"><span id="appealScore">--</span><small>/100</small></div>
+            <div class="meter"><div id="appealBar" class="meter-fill"></div></div>
+            <div class="score-sub" id="appealPercentile">Comparing against 9,912 rescue photos (avg: 38; triage proxy only)</div>
+          </div>
+          <div class="score-box">
+            <div class="score-k">Adoption Priority</div>
+            <div class="score-v score-text" id="riskTier">Upload photo</div>
+            <div class="score-note" id="riskNote">Local AI wait-risk model ready</div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Pet Name</span>
+            <input id="petName" type="text" value="Mochi" maxlength="32" />
+          </label>
+          <label class="field">
+            <span>Species</span>
+            <select id="petType">
+              <option value="1">Dog</option>
+              <option value="2" selected>Cat</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Age (months)</span>
+            <input id="petAge" type="number" min="1" max="240" value="36" />
+          </label>
+          <label class="field">
+            <span>Adoption Fee (MYR)</span>
+            <input id="petFee" type="number" min="0" max="2000" value="0" />
+          </label>
+          <label class="field">
+            <span>Days in Shelter (optional)</span>
+            <input id="daysWaiting" type="number" min="0" max="3650" value="47" placeholder="Leave 0 to hide" />
+          </label>
+          <label class="field">
+            <span>Vaccinated</span>
+            <select id="petVaccinated">
+              <option value="1" selected>Yes</option>
+              <option value="2">No</option>
+              <option value="3">Not sure</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Listing Photo Count</span>
+            <input id="photoAmt" type="number" min="1" max="20" value="2" />
+          </label>
+          <label class="field">
+            <span>Beneficiary Shelter (Demo)</span>
+            <select id="shelterSelect">
+              <option value="demo-selangor">Example Shelter A (Demo, Unaffiliated)</option>
+              <option value="demo-kl">Community Rescue KL (Demo, Unaffiliated)</option>
+              <option value="local-foster">Independent Foster Cohort #04 (Demo)</option>
+            </select>
+          </label>
+          <label class="field field-full">
+            <span>Short Bio / Rescue Note</span>
+            <textarea id="petBio" rows="2">Gentle litter-trained tabby looking for a calm indoor home.</textarea>
+          </label>
+          <label class="field field-full">
+            <span>Story Keywords (comma-separated, up to 4 chips on card)</span>
+            <input id="petKeywords" type="text" value="Gentle, Indoor Calm, Litter-Trained, Vaccinated" maxlength="80" />
+            <div class="quick-chips" id="quickChips">
+              <button type="button" class="chip-btn" data-kw="Gentle">Gentle</button>
+              <button type="button" class="chip-btn" data-kw="Good w/ Kids">Good w/ Kids</button>
+              <button type="button" class="chip-btn" data-kw="Senior Sweetheart">Senior Sweetheart</button>
+              <button type="button" class="chip-btn" data-kw="Indoor Calm">Indoor Calm</button>
+              <button type="button" class="chip-btn" data-kw="Vaccinated">Vaccinated</button>
+              <button type="button" class="chip-btn" data-kw="Playful">Playful</button>
+              <button type="button" class="chip-btn" data-kw="Needs Foster">Needs Foster</button>
+            </div>
+          </label>
+          <label class="field field-full">
+            <span>Shelter / Adoption Link (encoded into live QR code)</span>
+            <input id="qrUrl" type="url" value="https://rescueready.kittenlabs.dev/#demo-shelter" />
+          </label>
+        </div>
+
+        <div class="checklist-wrap">
+          <h3>Actionable Photo & Composition Tips</h3>
+          <ul id="tipsList" class="tips-list"></ul>
+        </div>
+      </div>
+
+      <!-- Right: Live Canvas Card Studio -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>2. Adoption Card Studio</h2>
+          <div class="studio-controls">
+            <div class="format-toggle" aria-label="Card frame language">
+              <span class="ctrl-lbl">Frame:</span>
+              <button type="button" class="toggle-btn active" data-lang="en">EN</button>
+              <button type="button" class="toggle-btn" data-lang="bm">BM</button>
+              <button type="button" class="toggle-btn" data-lang="zh">中文</button>
+            </div>
+            <div class="format-toggle" aria-label="Card aspect ratio">
+              <button type="button" class="toggle-btn active" data-format="square">Square 1:1</button>
+              <button type="button" class="toggle-btn" data-format="story">Story 9:16</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-stage">
+          <canvas id="cardCanvas" width="1080" height="1080"></canvas>
+        </div>
+
+        <div class="framing-controls">
+          <div class="framing-row">
+            <div class="format-toggle" aria-label="Photo crop mode">
+              <button type="button" class="toggle-btn active" data-crop="fill">Smart Top Fill</button>
+              <button type="button" class="toggle-btn" data-crop="fit">Full Photo (No Crop)</button>
+            </div>
+            <label class="check-inline">
+              <input id="enhanceToggle" type="checkbox" />
+              Auto-enhance light
+            </label>
+          </div>
+          <div class="framing-sliders" id="framingSliders">
+            <label class="field">
+              <span>Vertical Shift (Top to Bottom): <strong id="focalYLabel">20%</strong></span>
+              <input id="focalYRange" type="range" min="0" max="100" step="1" value="20" />
+            </label>
+            <label class="field">
+              <span>Zoom: <strong id="zoomLabel">1.00x</strong></span>
+              <input id="zoomRange" type="range" min="100" max="160" step="5" value="100" />
+            </label>
+          </div>
+          <div class="sliders-hint" id="slidersHint" hidden>Full photo shown without cropping. Switch to Smart Top Fill to shift or zoom.</div>
+        </div>
+
+        <div class="card-actions">
+          <button type="button" class="btn btn-primary" id="btnDownloadFree">Download Free Shelter Card (PNG)</button>
+          <button type="button" class="btn btn-amber" id="btnOpenCheckout">Support Demo Shelter Pack (Simulated)</button>
+        </div>
+        <p class="micro-note">
+          Core analysis, batch ranking, and QR adoption cards stay free forever. Optional Pay-What-You-Want packs simulate shelter-direct attribution (exact net payout varies by local payment processor and currency fees).
+        </p>
+      </div>
+    </section>
+
+    <!-- Fundraising & Anti-Abuse Section -->
+    <section class="panel section-gap">
+      <div class="panel-head">
+        <h2>3. Honest Digital Fundraising & Anti-Abuse Design</h2>
+        <div class="tab-row">
+          <button type="button" class="toggle-btn active" data-fundtab="owner">Supporter Pack ($3/$10/$25)</button>
+          <button type="button" class="toggle-btn" data-fundtab="shelter">Shelter Sponsor Credits</button>
+        </div>
+      </div>
+
+      <div id="fundOwnerPane" class="fund-grid">
+        <div class="fund-card">
+          <h3>Why pet lovers support verified rescues</h3>
+          <p>Pet lovers choose Pay What You Want ($3 / $10 / $25) for watermark-free adoption and keepsake card packs, with net proceeds routed directly to an allowlisted rescue. Illustrative $3 example below (exact fees vary by region and payment method, such as Malaysia FPX vs US cards):</p>
+          <div class="ledger-row"><span>Example Pack Price (Simulated)</span><strong>$3.00</strong></div>
+          <div class="ledger-row"><span>Illustrative Card Fee (2.9% + $0.30)</span><strong>~$0.39</strong></div>
+          <div class="ledger-row ledger-total"><span>Est. Net to Verified Shelter</span><strong>~$2.61 (varies by region)</strong></div>
+        </div>
+        <div class="fund-card">
+          <h3>Anti-Abuse & Fraud Controls</h3>
+          <ul class="plain-list">
+            <li><strong>Shelter allowlist:</strong> Checkout payouts bind only to verified beneficiary IDs.</li>
+            <li><strong>Idempotent webhooks:</strong> Export unlocks verify signed payment receipt ID once.</li>
+            <li><strong>Production bot & rate limits (spec):</strong> Cloudflare Turnstile + per-IP rate limits on live payment and sponsor-claim endpoints.</li>
+            <li><strong>Zero click-bait rewards:</strong> No payout per click, share, or synthetic likes.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div id="fundShelterPane" class="fund-grid" hidden>
+        <div class="fund-card">
+          <h3>Zero Pay-to-Boost Fees on Shelters</h3>
+          <p>Cash-strapped shelters should never pay to promote urgent pets. Local pet shops/vets sponsor batches of watermark-free cards (e.g. $50 = 100 sponsored exports) with a subtle "Supported by Sponsor" footer.</p>
+          <div class="ledger-row"><span>Shelter Cost</span><strong>$0.00</strong></div>
+          <div class="ledger-row"><span>Sponsor Micro-Grant</span><strong>$50.00</strong></div>
+          <div class="ledger-row ledger-total"><span>Net to Shelter / Credit Pool</span><strong>$48.25 (96.5%)</strong></div>
+        </div>
+        <div class="fund-card">
+          <h3>How Sponsors Benefit Honestly</h3>
+          <ul class="plain-list">
+            <li><strong>Local goodwill:</strong> Tiny footer attribution on genuinely shared rescue cards.</li>
+            <li><strong>Auditable counts:</strong> One credit consumed per verified exported pet card ID.</li>
+            <li><strong>Privacy first:</strong> Zero third-party ad trackers or donor data resale.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Operating Cost Calculator -->
+    <section class="panel section-gap">
+      <div class="panel-head">
+        <h2>4. Operating Cost & Margin Calculator</h2>
+        <span class="pill pill-green">Budget Deployment Target</span>
+      </div>
+      <div class="calc-grid">
+        <div class="calc-inputs">
+          <label class="field">
+            <span>Monthly Active Users (MAU): <strong id="mauLabel">1,000</strong></span>
+            <input id="mauRange" type="range" min="500" max="50000" step="500" value="1000" />
+          </label>
+          <label class="field">
+            <span>Supporter Pack Conversion Rate (at $3 avg): <strong id="convLabel">3.0%</strong></span>
+            <input id="convRange" type="range" min="0.5" max="10" step="0.5" value="3.0" />
+          </label>
+          <label class="field">
+            <span>ONNX Browser Cache Hit Rate: <strong id="cacheLabel">85%</strong></span>
+            <input id="cacheRange" type="range" min="50" max="98" step="1" value="85" />
+          </label>
+        </div>
+        <div class="calc-results">
+          <div class="calc-stat"><span>Server ML Inference</span><strong class="green">$0.00 / mo</strong></div>
+          <div class="calc-stat"><span>Cloudflare Workers Static Assets</span><strong class="green">$0.00 / mo</strong></div>
+          <div class="calc-stat"><span>Optional Receipt Worker</span><strong id="workerCost">$0.02 / mo</strong></div>
+          <div class="calc-stat"><span>Est. Gross Fundraising</span><strong id="grossFunds">$90.00 / mo</strong></div>
+          <div class="calc-stat calc-total"><span>Est. Net Funds (after hosting & card fees)</span><strong id="netFunds">$78.28 / mo</strong></div>
+        </div>
+      </div>
+    </section>
+    <!-- System Architecture & Verified Benchmarks -->
+    <section class="panel section-gap" id="architecture">
+      <div class="panel-head">
+        <h2>5. Engineering Dataflow & Model Benchmarks</h2>
+        <div class="tab-row" role="tablist" aria-label="Architecture views">
+          <button type="button" class="toggle-btn active" data-archtab="eng">Engineering Dataflow</button>
+          <button type="button" class="toggle-btn" data-archtab="cmp">Model Performance</button>
+          <button type="button" class="toggle-btn" data-archtab="sys">System Overview</button>
+        </div>
+      </div>
+      <div class="arch-img-wrap">
+        <img id="archImg" src="./assets/engineering-flow.png" alt="RescueReady Studio Engineering Dataflow & Serving Diagram" class="arch-img" />
+      </div>
+      <div class="bench-grid">
+        <div class="fund-card">
+          <h3>5-Backbone Pareto (Pawpularity, n = 9,912)</h3>
+          <div class="table-scroll">
+            <table class="mini-table">
+              <thead><tr><th>Backbone</th><th>FP32 / INT8</th><th>RMSE</th><th>12-Flag AUC</th></tr></thead>
+              <tbody>
+                <tr class="row-win"><td><strong>MobileNetV3-S (Live)</strong></td><td>3.54 / 1.02 MB</td><td>19.048</td><td><strong>0.8536</strong></td></tr>
+                <tr><td>MobileNetV3-L</td><td>11.32 / 3.01 MB</td><td>18.761</td><td>0.8352</td></tr>
+                <tr><td>EfficientNet-B0</td><td>15.26 / 4.10 MB</td><td>18.573</td><td>0.8254</td></tr>
+                <tr><td>ConvNeXt-Tiny (Ref)</td><td>106.2 / 26.9 MB</td><td>18.335</td><td>0.8696</td></tr>
+                <tr><td>Swin-T (Ref)</td><td>107.3 / 29.3 MB</td><td>18.311</td><td>0.8688</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="micro-note">Mean baseline RMSE: 20.592. MobileNetV3-Small beats larger browser CNNs on 12-flag composition AUC while staying 30x smaller than 28M-param teachers.</p>
+        </div>
+        <div class="fund-card">
+          <h3>58,311-Photo Multimodal Ablation (GroupKFold)</h3>
+          <div class="table-scroll">
+            <table class="mini-table">
+              <thead><tr><th>Feature Set</th><th>QWK</th><th>Slow AUC</th><th>100d AUC</th></tr></thead>
+              <tbody>
+                <tr><td>Prior / Majority</td><td>-0.0297</td><td>0.4762</td><td>0.4623</td></tr>
+                <tr><td>Tab + TF-IDF (LGB)</td><td>0.2309</td><td>0.6408</td><td>0.7022</td></tr>
+                <tr><td>Image-Only 58.3k (LR)</td><td>0.2461</td><td>0.6461</td><td>0.6785</td></tr>
+                <tr class="row-win"><td><strong>Multimodal (LGB)</strong></td><td><strong>0.3010</strong></td><td><strong>0.6804</strong></td><td><strong>0.7335</strong></td></tr>
+                <tr><td>Live Browser Risk (JSON)</td><td>n/a</td><td>0.6604</td><td>n/a</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="micro-note">Grouped by RescuerID (n = 14,993; all pet photos in same fold). In 11,577 multi-photo pets, 55.0% had a secondary photo scoring 3+ pts above the chosen cover (+5.8 avg pts).</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Simulated PWYW Checkout Modal -->
+  <div id="checkoutModal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+      <div class="modal-head">
+        <h3 id="checkoutTitle">Pay What You Want Supporter Pack (Sandbox)</h3>
+        <button type="button" class="icon-close" id="btnCloseModal" aria-label="Close">&times;</button>
+      </div>
+      <p class="micro-note">
+        Sandbox demonstration only (no real card charged). Verifies beneficiary allowlist and issues an idempotent receipt ID for watermark-free supporter card export. Exact net payout depends on regional payment processor and currency fees.
+      </p>
+      <div class="pwyw-row" role="group" aria-label="Choose contribution amount">
+        <button type="button" class="toggle-btn pwyw-btn active" data-amount="3">$3</button>
+        <button type="button" class="toggle-btn pwyw-btn" data-amount="10">$10</button>
+        <button type="button" class="toggle-btn pwyw-btn" data-amount="25">$25</button>
+      </div>
+      <div class="ledger-row"><span>Beneficiary</span><strong id="modalShelter">Example Shelter A</strong></div>
+      <div class="ledger-row"><span>Simulated Amount</span><strong id="modalAmount">$3.00 USD</strong></div>
+      <div class="ledger-row"><span>Illustrative Card Fee (2.9% + $0.30)</span><strong id="modalFee">~$0.39 USD</strong></div>
+      <div class="ledger-row ledger-total"><span>Est. Net to Shelter (varies by region)</span><strong id="modalNet">~$2.61 USD</strong></div>
+      <button type="button" class="btn btn-primary btn-block" id="btnConfirmSandbox">Complete Simulated Contribution & Download</button>
+      <div id="receiptBox" class="receipt-box" hidden></div>
+    </div>
+  </div>
+
+  <footer class="footer container">
+    <span>RescueReady Studio v2 · Built by KittenLabs for Kaggle PetFinder.my AI Fur Good</span>
+    <span>Planned Open-Source License: MIT / Apache-2.0 · Zero Live PetFinder.my Scraping</span>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.js"></script>
+  <script src="./qrcode.js"></script>
+  <script src="./inference.js"></script>
+  <script src="./card-renderer.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
