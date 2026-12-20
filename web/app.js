@@ -1,4 +1,25 @@
 (function () {
+  const SAMPLE_BIOS = {
+    default_cat: {
+      en: "Gentle litter-trained tabby looking for a calm indoor home.",
+      bm: "Kucing tabby lembut yang terlatih pasir, mencari rumah dalaman yang tenang.",
+      zh: "温顺会用猫砂的虎斑猫，正在寻找安静温暖的室内新家。",
+      ta: "அமைதியான, சுத்தமான பூனை; அமைதியான வீட்டுச் சூழலைத் தேடுகிறது.",
+    },
+    sample_cat: {
+      en: "Calm senior tabby who prefers sunny windowsills and quiet homes.",
+      bm: "Kucing senior yang tenang, gemar berjemur di tepi tingkap dan rumah yang damai.",
+      zh: "性格安静的资深虎斑猫，喜欢在阳光窗台打盹，适合温馨安静的家庭。",
+      ta: "வெயில் படும் ஜன்னல் ஓரத்தையும் அமைதியான வீட்டையும் விரும்பும் மூத்த பூனை.",
+    },
+    sample_dog: {
+      en: "Playful vaccinated pup who loves morning walks, belly rubs, and gentle kids.",
+      bm: "Anak anjing ceria yang sudah divaksin, suka berjalan pagi, dimanja, dan mesra kanak-kanak.",
+      zh: "活泼已接种疫苗的小狗，喜欢清晨散步、被摸肚皮，对小朋友很温柔。",
+      ta: "தடுப்பூசி போட்ட துறுதுறுப்பான நாய்க்குட்டி; காலை நடை, குழந்தைகளுடன் விளையாடப் பிடிக்கும்.",
+    },
+  };
+
   const state = {
     format: "square",
     lang: "en",
@@ -16,6 +37,7 @@
     batchItems: [],
     activeBatchIdx: 0,
     imageLoadId: 0,
+    activeSamplePreset: "default_cat",
   };
 
   const els = {
@@ -416,6 +438,7 @@
   els.btnSampleDog.addEventListener("click", () => {
     state.batchItems = [];
     renderBatchStrip();
+    state.activeSamplePreset = "sample_dog";
     els.petName.value = "Barnaby";
     els.petType.value = "1";
     els.petAge.value = "14";
@@ -424,13 +447,14 @@
     els.daysWaiting.value = "18";
     els.petVaccinated.value = "1";
     els.petKeywords.value = "Playful, Good w/ Kids, Vaccinated, Solo Hero";
-    els.petBio.value = "Playful vaccinated pup who loves morning walks, belly rubs, and gentle kids.";
+    els.petBio.value = SAMPLE_BIOS.sample_dog[state.lang] || SAMPLE_BIOS.sample_dog.en;
     loadImageFromSrc("./samples/sample-dog.jpg", makeSvgSampleDataUrl("dog"));
   });
 
   els.btnSampleCat.addEventListener("click", () => {
     state.batchItems = [];
     renderBatchStrip();
+    state.activeSamplePreset = "sample_cat";
     els.petName.value = "Mochi";
     els.petType.value = "2";
     els.petAge.value = "78";
@@ -439,7 +463,7 @@
     els.daysWaiting.value = "47";
     els.petVaccinated.value = "1";
     els.petKeywords.value = "Gentle, Senior Sweetheart, Indoor Calm, Vaccinated";
-    els.petBio.value = "Calm senior tabby who prefers sunny windowsills and quiet homes.";
+    els.petBio.value = SAMPLE_BIOS.sample_cat[state.lang] || SAMPLE_BIOS.sample_cat.en;
     loadImageFromSrc("./samples/sample-cat.jpg", makeSvgSampleDataUrl("cat"));
   });
 
@@ -454,6 +478,10 @@
         recomputeAll(false);
       }
     });
+  });
+
+  els.petBio.addEventListener("input", () => {
+    state.activeSamplePreset = null;
   });
 
   [
@@ -487,6 +515,9 @@
       document.querySelectorAll("[data-lang]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.lang = btn.dataset.lang;
+      if (state.activeSamplePreset && SAMPLE_BIOS[state.activeSamplePreset]) {
+        els.petBio.value = SAMPLE_BIOS[state.activeSamplePreset][state.lang] || SAMPLE_BIOS[state.activeSamplePreset].en;
+      }
       recomputeAll(false);
     });
   });

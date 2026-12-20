@@ -95,6 +95,37 @@
     },
   };
 
+  const KEYWORD_MAP = {
+    gentle: { bm: "Lembut", zh: "温顺亲人", ta: "அமைதியானது" },
+    "good w/ kids": { bm: "Mesra Kanak-kanak", zh: "亲近儿童", ta: "குழந்தை நட்பு" },
+    "senior sweetheart": { bm: "Kucing/Haiwan Senior", zh: "温柔老宝贝", ta: "மூத்த செல்லம்" },
+    "indoor calm": { bm: "Tenang Dalam Rumah", zh: "安静居家", ta: "வீட்டுப் பிராணி" },
+    vaccinated: { bm: "Divaksin", zh: "已接种疫苗", ta: "தடுப்பூசி" },
+    playful: { bm: "Ceria & Aktif", zh: "活泼爱玩", ta: "விளையாட்டு" },
+    "needs foster": { bm: "Perlu Penjaga Sementara", zh: "急需寄养", ta: "வளர்ப்பு தேவை" },
+    "litter-trained": { bm: "Terlatih Pasir", zh: "会用猫砂", ta: "சுத்தமானது" },
+    "solo hero": { bm: "Sesuai Tunggal", zh: "独宠小能手", ta: "தனி நாயகன்" },
+  };
+
+  const SHELTER_MAP = {
+    "example shelter a": { bm: "Pusat Perlindungan Contoh A", zh: "示例救助站 A", ta: "மாதிரி காப்பகம் A" },
+    "community rescue kl": { bm: "Penyelamat Komuniti KL", zh: "吉隆坡社区救助", ta: "கோலாலம்பூர் மீட்பு" },
+    "independent foster cohort #04": { bm: "Kumpulan Penjaga Bebas #04", zh: "独立寄养小组 #04", ta: "தனி வளர்ப்பு குழு #04" },
+  };
+
+  function localizeKeyword(kw, lang) {
+    if (lang === "en") return kw;
+    const entry = KEYWORD_MAP[String(kw || "").trim().toLowerCase()];
+    return entry && entry[lang] ? entry[lang] : kw;
+  }
+
+  function localizeShelter(label, lang) {
+    const clean = String(label || "Demo Shelter").trim();
+    if (lang === "en") return clean;
+    const entry = SHELTER_MAP[clean.toLowerCase()];
+    return entry && entry[lang] ? entry[lang] : clean;
+  }
+
   function wrapText(ctx, text, maxWidth, maxLines) {
     const raw = String(text || "").trim();
     if (!raw) return [];
@@ -340,8 +371,9 @@
     const feeStr = opts.fee > 0 ? `MYR ${opts.fee}` : t.feeFree;
     const meta = `${species} · ${ageStr} · ${vacStr} · ${t.feeLabel}: ${feeStr}`;
     const keywords = Array.isArray(opts.keywords)
-      ? opts.keywords.map((k) => String(k).trim()).filter(Boolean).slice(0, 4)
+      ? opts.keywords.map((k) => localizeKeyword(String(k).trim(), lang)).filter(Boolean).slice(0, 4)
       : [];
+    const localizedShelter = localizeShelter(opts.shelterLabel || "Demo Shelter", lang);
 
     if (isStory) {
       // Bold full-width Story 9:16 poster typography + rich bottom QR CTA strip
@@ -367,9 +399,9 @@
         let row = 0;
         const chipH = 46;
         const chipGap = 12;
-        ctx.font = `700 24px ${FONT_STACK}`;
+        ctx.font = `700 ${isTa ? 21 : 24}px ${FONT_STACK}`;
         for (const kw of keywords) {
-          const kwW = Math.ceil(ctx.measureText(kw).width) + 36;
+          const kwW = Math.ceil(ctx.measureText(kw).width) + (isTa ? 30 : 36);
           if (kx > 104 && kx + kwW > 104 + fullW) {
             if (row >= 1) break;
             row += 1;
@@ -380,7 +412,7 @@
           roundRect(ctx, kx, ky, kwW, chipH, chipH / 2);
           ctx.fill();
           ctx.fillStyle = "#17363C";
-          ctx.fillText(kw, kx + 18, ky + 31);
+          ctx.fillText(kw, kx + (isTa ? 15 : 18), ky + 31);
           kx += kwW + chipGap;
         }
         bioStartY = ky + chipH + (row === 0 ? 50 : 44);
@@ -397,12 +429,13 @@
       ctx.stroke();
 
       // Bio lines (mathematically bounded above CTA strip)
-      const maxBioLines = Math.max(1, Math.min(3, Math.floor((ctaY - 22 - bioStartY) / 44) + 1));
+      const storyBioLineH = isTa ? 40 : 44;
+      const maxBioLines = Math.max(1, Math.min(3, Math.floor((ctaY - 22 - bioStartY) / storyBioLineH) + 1));
       ctx.fillStyle = "#334155";
-      ctx.font = `500 33px ${FONT_STACK}`;
+      ctx.font = `500 ${isTa ? 28 : 33}px ${FONT_STACK}`;
       const lines = wrapText(ctx, opts.bio || "", fullW, maxBioLines);
       lines.forEach((line, i) => {
-        ctx.fillText(line, 104, bioStartY + i * 44);
+        ctx.fillText(line, 104, bioStartY + i * storyBioLineH);
       });
 
       // Right-side 164x164 QR code
@@ -420,7 +453,7 @@
 
       ctx.fillStyle = "#059669";
       ctx.font = `700 ${isTa ? 21 : 25}px ${FONT_STACK}`;
-      const benText = `${t.beneficiary}: ${opts.shelterLabel || "Demo Shelter"}`;
+      const benText = `${t.beneficiary}: ${localizedShelter}`;
       const benLines = wrapText(ctx, benText, ctaMaxW, 1);
       ctx.fillText(benLines[0] || benText, 124, ctaY + 106);
 
@@ -452,15 +485,15 @@
       if (keywords.length > 0) {
         let kx = 104;
         const ky = cy + 124;
-        ctx.font = `700 18px ${FONT_STACK}`;
+        ctx.font = `700 ${isTa ? 16 : 18}px ${FONT_STACK}`;
         for (const kw of keywords) {
-          const kwW = Math.ceil(ctx.measureText(kw).width) + 28;
+          const kwW = Math.ceil(ctx.measureText(kw).width) + (isTa ? 22 : 28);
           if (kx + kwW > 104 + textMaxW) break;
           ctx.fillStyle = "#EDF2F3";
           roundRect(ctx, kx, ky, kwW, 34, 17);
           ctx.fill();
           ctx.fillStyle = "#17363C";
-          ctx.fillText(kw, kx + 14, ky + 23);
+          ctx.fillText(kw, kx + (isTa ? 11 : 14), ky + 23);
           kx += kwW + 10;
         }
         bioStartY = cy + 190;
@@ -468,10 +501,11 @@
 
       // Bio lines
       ctx.fillStyle = "#475569";
-      ctx.font = `500 25px ${FONT_STACK}`;
+      ctx.font = `500 ${isTa ? 21 : 25}px ${FONT_STACK}`;
+      const sqBioLineH = isTa ? 30 : 34;
       const lines = wrapText(ctx, opts.bio || "", textMaxW, 3);
       lines.forEach((line, i) => {
-        ctx.fillText(line, 104, bioStartY + i * 34);
+        ctx.fillText(line, 104, bioStartY + i * sqBioLineH);
       });
 
       // Footer bar inside card
@@ -481,7 +515,7 @@
       ctx.fill();
       ctx.fillStyle = "#132A2E";
       ctx.font = `700 ${isTa ? 18 : 21}px ${FONT_STACK}`;
-      ctx.fillText(`${t.beneficiary}: ${opts.shelterLabel || "Demo Shelter"}`, 120, fy + 36);
+      ctx.fillText(`${t.beneficiary}: ${localizedShelter}`, 120, fy + 36);
 
       ctx.textAlign = "right";
       ctx.fillStyle = "#D97706";
