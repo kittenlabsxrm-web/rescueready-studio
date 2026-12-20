@@ -77,7 +77,7 @@ Adding visual features from all `58,311` photos boosted LightGBM **QWK by +0.070
 RescueReady Studio ships working end-to-end features tested on fresh images:
 - **Batch Multi-Photo Cover Ranker:** Drop up to 8 photos; local ONNX ranks `#1 Best Cover / #2 Backup` and flags composition risks.
 - **Non-Cropping Smart Card Framing:** Auto-detects portrait photos (`aspect < 0.90`) on `Square 1:1` and switches to `Full Photo (No Crop)` with blurred matching backdrop and soft shadow. Landscape images use `detectSmartFocalY` plus manual Focal Y, Zoom, and one-click lighting enhancement.
-- **Storytelling & Localization:** Displays optional `Days in Shelter`, 4 editable personality keyword chips, a live client-side scannable QR code (`qrcode.js`), and one-click **English / Bahasa Melayu / Chinese** templates (`Square 1:1` & `Story 9:16` PNG exports).
+- **Storytelling & Localization:** Displays optional `Days in Shelter`, 4 editable personality keyword chips, a live client-side scannable QR code (`qrcode.js`), and one-click **English / Bahasa Melayu / Chinese / Tamil** templates (`Square 1:1` & `Story 9:16` PNG exports).
 - **Digital Fundraising (Zero Pay-to-Boost on Shelters):** Core shelter tools and QR cards remain free forever. Revenue flows from two honest paths (payment checkout simulated in sandbox, clearly labeled):
   1. **Pay-What-You-Want Supporter Packs (`$3 / $10 / $25`):** Pet lovers unlock high-res watermark-free card packs; net proceeds route to allowlisted verified rescues (regional processor and FX fees disclosed transparently, never hard-promising a single global net figure).
   2. **Sponsor-Funded Credit Batches:** Local pet shops/vets sponsor batches of shelter cards with a subtle footer attribution.
