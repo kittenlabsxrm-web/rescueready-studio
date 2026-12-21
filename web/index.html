@@ -202,6 +202,14 @@
               Auto-enhance light
             </label>
           </div>
+          <div class="framing-presets" id="framingPresets" role="group" aria-label="Quick framing presets">
+            <span class="ctrl-lbl">Quick frame:</span>
+            <button type="button" class="chip-btn active" data-focal="auto">Auto</button>
+            <button type="button" class="chip-btn" data-focal="15">Top (Ears)</button>
+            <button type="button" class="chip-btn" data-focal="50">Center</button>
+            <button type="button" class="chip-btn" data-focal="80">Low (Snout)</button>
+          </div>
+          <div class="sliders-hint" id="cropTip" hidden></div>
           <div class="framing-sliders" id="framingSliders">
             <label class="field">
               <span>Vertical Shift (Top to Bottom): <strong id="focalYLabel">20%</strong></span>
@@ -379,7 +387,7 @@
 
   <footer class="footer container">
     <span>RescueReady Studio v2 · Built by KittenLabs for Kaggle PetFinder.my AI Fur Good</span>
-    <span>Planned Open-Source License: MIT / Apache-2.0 · Zero Live PetFinder.my Scraping</span>
+    <span><a href="https://github.com/kittenlabsxrm-web/rescueready-studio" target="_blank" rel="noopener noreferrer">MIT Open Source on GitHub</a> · Zero Live PetFinder.my Scraping</span>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.js"></script>

@@ -1,0 +1,132 @@
+1
+00:00:00,000 --> 00:00:07,410
+Small animal shelters and independent rescuers rarely have budget for cloud AI APIs or paid design tools.
+
+2
+00:00:07,410 --> 00:00:15,031
+RescueReady Studio is a privacy-first pet photo coach and adoption card studio built for PetFinder.my AI Fur
+
+3
+00:00:15,031 --> 00:00:15,596
+Good.
+
+4
+00:00:15,596 --> 00:00:20,677
+Everything runs directly inside the user's browser via ONNX Runtime Web,
+
+5
+00:00:20,677 --> 00:00:26,040
+so zero raw photos leave the device and server inference costs zero dollars.
+
+6
+00:00:26,270 --> 00:00:30,737
+Volunteers usually take several smartphone photos for every rescue pet.
+
+7
+00:00:30,737 --> 00:00:35,896
+Across eleven thousand five hundred multi-photo listings in the PetFinder archive,
+
+8
+00:00:35,896 --> 00:00:41,747
+fifty-five percent had a secondary photo scoring at least three points higher than the cover.
+
+9
+00:00:41,747 --> 00:00:48,038
+Dropping up to eight photos ranks the strongest cover locally, flags risks like group shots or blur,
+
+10
+00:00:48,038 --> 00:00:53,700
+and gives one-click Auto, Top, Center, and Low framing presets plus no-crop portrait mode.
+
+11
+00:00:53,970 --> 00:00:59,785
+Each card turns raw photos into a clear, shareable story with optional waiting days,
+
+12
+00:00:59,785 --> 00:01:07,193
+up to four editable personality chips, and a real client-side QR code linking straight to the shelter page.
+
+13
+00:01:07,193 --> 00:01:14,393
+Because PetFinder.my serves a multilingual community, volunteers can switch card frames between English,
+
+14
+00:01:14,393 --> 00:01:20,970
+Bahasa Melayu, Chinese, and Tamil in one click, and download Square or Story PNGs free forever.
+
+15
+00:01:21,200 --> 00:01:23,489
+Here is how data flows end to end.
+
+16
+00:01:23,489 --> 00:01:24,028
+Offline,
+
+17
+00:01:24,028 --> 00:01:30,625
+we extract frozen five-hundred-seventy-six-dimensional MobileNetV3-Small embeddings and export one
+
+18
+00:01:30,625 --> 00:01:35,675
+self-contained three point five megabyte ONNX encoder plus tiny JSON heads.
+
+19
+00:01:35,675 --> 00:01:42,340
+Those static files are served over Cloudflare Workers Static Assets and cached in the browser once,
+
+20
+00:01:42,340 --> 00:01:47,120
+keeping every live prediction strictly inside the user device boundary.
+
+21
+00:01:47,370 --> 00:01:53,604
+We benchmarked five vision backbones on all nine thousand nine hundred Pawpularity photos.
+
+22
+00:01:53,604 --> 00:02:01,362
+MobileNetV3-Small outperformed larger browser CNNs on twelve-flag composition AUC at zero point eight five three
+
+23
+00:02:01,362 --> 00:02:06,142
+six while staying thirty times smaller than ConvNeXt-Tiny and Swin-T.
+
+24
+00:02:06,142 --> 00:02:13,484
+Streaming all fifty-eight thousand adoption photos under strict GroupKFold by RescuerID boosted multimodal
+
+25
+00:02:13,484 --> 00:02:17,917
+LightGBM QWK from zero point two three to zero point three zero,
+
+26
+00:02:17,917 --> 00:02:21,450
+and slow-adoption risk AUC to zero point six eight.
+
+27
+00:02:21,670 --> 00:02:28,938
+We never charge shelters pay-to-boost fees, never reward clicks or likes, and never scrape live PetFinder.my.
+
+28
+00:02:28,938 --> 00:02:31,339
+Core rescue tools stay free forever,
+
+29
+00:02:31,339 --> 00:02:38,807
+sustained by optional Pay What You Want supporter card packs and local pet-business sponsor credit batches bound
+
+30
+00:02:38,807 --> 00:02:40,740
+to allowlisted beneficiaries.
+
+31
+00:02:40,740 --> 00:02:46,141
+Predicted scores remain honest triage proxies rather than proven donation uplift.
+
+32
+00:02:46,141 --> 00:02:51,809
+Total infrastructure cost is roughly two cents per one thousand monthly active users.
+
+33
+00:02:51,809 --> 00:02:56,610
+Try RescueReady Studio live today at rescueready dot kittenlabs dot dev.
+

@@ -22,6 +22,7 @@ web_preview.png
 
 # Credentials & local config
 SESSION_HANDOVER.md
+PILOT_OUTREACH_LOCAL.md
 .env
 .env.*
 credentials.json

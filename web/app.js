@@ -97,6 +97,8 @@
     zoomRange: document.getElementById("zoomRange"),
     zoomLabel: document.getElementById("zoomLabel"),
     framingSliders: document.getElementById("framingSliders"),
+    framingPresets: document.getElementById("framingPresets"),
+    cropTip: document.getElementById("cropTip"),
     slidersHint: document.getElementById("slidersHint"),
     enhanceToggle: document.getElementById("enhanceToggle"),
   };
@@ -147,8 +149,9 @@
       for (let i = 0; i < s * s; i++) {
         gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
       }
-      const x0 = Math.floor(s * 0.2);
-      const x1 = Math.ceil(s * 0.8);
+      const x0 = Math.floor(s * 0.18);
+      const x1 = Math.ceil(s * 0.82);
+      const rowWeights = new Float32Array(s);
       let wSum = 0;
       let ySum = 0;
       for (let y = 1; y < s - 1; y++) {
@@ -161,14 +164,57 @@
         }
         // Emphasize strong subject detail rows over uniform sky/floor
         const weight = rowEnergy * rowEnergy;
+        rowWeights[y] = weight;
         wSum += weight;
         ySum += weight * (y / (s - 1));
       }
       if (wSum <= 1e-6) return 0.25;
       const centroid = ySum / wSum;
-      return Math.min(0.65, Math.max(0.15, centroid - 0.08));
+      let cum = 0;
+      let y80 = centroid;
+      for (let y = 1; y < s - 1; y++) {
+        cum += rowWeights[y];
+        if (cum >= 0.8 * wSum) {
+          y80 = y / (s - 1);
+          break;
+        }
+      }
+      if (centroid > 0.52 || y80 > 0.72) {
+        return Math.min(0.78, Math.max(0.15, centroid - 0.02));
+      }
+      return Math.min(0.65, Math.max(0.15, centroid - 0.05));
     } catch (_) {
       return 0.25;
+    }
+  }
+
+  function setActiveFocalPreset(key) {
+    document.querySelectorAll("[data-focal]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.focal === key);
+    });
+  }
+
+  function updateFramingGuidance() {
+    const isFit = state.cropMode === "fit";
+    if (els.framingPresets) els.framingPresets.classList.toggle("is-disabled", isFit);
+    if (!els.cropTip) return;
+    if (isFit || !state.imageEl) {
+      els.cropTip.hidden = true;
+      els.cropTip.textContent = "";
+      return;
+    }
+    const iw = state.imageEl.naturalWidth || state.imageEl.width || 1;
+    const ih = state.imageEl.naturalHeight || state.imageEl.height || 1;
+    const aspect = iw / Math.max(1, ih);
+    if (state.format === "story" && aspect > 1.15 && state.zoom <= 1.01) {
+      els.cropTip.textContent = "Wide photo in Story 9:16 crops left and right. Switch to Full Photo (No Crop) or zoom in to shift vertically.";
+      els.cropTip.hidden = false;
+    } else if (state.format === "square" && aspect < 1.55) {
+      els.cropTip.textContent = "Tip: If ears or snout sit near the edge, tap Low (Snout), Top (Ears), or Full Photo (No Crop).";
+      els.cropTip.hidden = false;
+    } else {
+      els.cropTip.hidden = true;
+      els.cropTip.textContent = "";
     }
   }
 
@@ -178,6 +224,7 @@
     els.zoomRange.disabled = isFit;
     if (els.framingSliders) els.framingSliders.classList.toggle("is-disabled", isFit);
     if (els.slidersHint) els.slidersHint.hidden = !isFit;
+    updateFramingGuidance();
   }
 
   function applyAutoFraming(imgEl, respectManualCrop = false) {
@@ -187,6 +234,7 @@
     const pct = Math.round(smartY * 100);
     els.focalYRange.value = String(pct);
     els.focalYLabel.textContent = `${pct}%`;
+    setActiveFocalPreset("auto");
 
     if (!respectManualCrop) {
       const iw = imgEl.naturalWidth || imgEl.width || 1;
@@ -365,6 +413,7 @@
     els.riskNote.textContent = adopt.note;
 
     const shelterLabel = els.shelterSelect.options[els.shelterSelect.selectedIndex].text.replace(/\s*\(.*\)$/, "");
+    updateFramingGuidance();
     window.RescueReadyCard.drawAdoptionCard(els.cardCanvas, {
       format: state.format,
       lang: state.lang,
@@ -533,7 +582,39 @@
     });
   });
 
+  document.querySelectorAll("[data-focal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.focal;
+      state.cropMode = "fill";
+      state.manualCropOverride = true;
+      document.querySelectorAll("[data-crop]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.crop === "fill");
+      });
+      if (key === "auto") {
+        const smartY = state.imageEl ? detectSmartFocalY(state.imageEl) : 0.25;
+        state.focalY = smartY;
+        const pct = Math.round(smartY * 100);
+        els.focalYRange.value = String(pct);
+        els.focalYLabel.textContent = `${pct}%`;
+        state.zoom = 1.0;
+        els.zoomRange.value = "100";
+        els.zoomLabel.textContent = "1.00x";
+      } else {
+        const val = Number(key);
+        if (Number.isFinite(val)) {
+          state.focalY = val / 100;
+          els.focalYRange.value = String(val);
+          els.focalYLabel.textContent = `${val}%`;
+        }
+      }
+      setActiveFocalPreset(key);
+      syncSlidersState();
+      recomputeAll(false);
+    });
+  });
+
   els.focalYRange.addEventListener("input", () => {
+    setActiveFocalPreset(null);
     state.focalY = Number(els.focalYRange.value) / 100;
     els.focalYLabel.textContent = `${els.focalYRange.value}%`;
     recomputeAll(false);

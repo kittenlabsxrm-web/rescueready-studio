@@ -14,6 +14,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 
 body {
   font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
@@ -362,7 +363,8 @@ body {
 .arch-img-wrap { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #faf8f5; margin-bottom: 16px; }
 .arch-img { display: block; width: 100%; height: auto; }
 .bench-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.table-scroll { overflow-x: auto; }
+.bench-grid > *, .fund-grid > *, .workspace-grid > *, .hero > *, .calc-grid > * { min-width: 0; }
+.table-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 .mini-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
 .mini-table th, .mini-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .mini-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
@@ -373,3 +375,32 @@ body {
 .framing-sliders.is-disabled { opacity: 0.42; pointer-events: none; }
 .sliders-hint { font-size: 11.5px; color: var(--muted); font-style: italic; }
 .sliders-hint[hidden] { display: none; }
+
+.btn:focus-visible,
+.toggle-btn:focus-visible,
+.chip-btn:focus-visible,
+.batch-item:focus-visible,
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--emerald);
+  outline-offset: 2px;
+}
+
+.framing-presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.framing-presets.is-disabled { opacity: 0.42; pointer-events: none; }
+.chip-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+.footer a { color: var(--navy); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .container { width: min(1240px, calc(100% - 20px)); }
+  .topbar { position: static; }
+  .topbar-inner { padding: 10px 0; flex-direction: column; align-items: flex-start; gap: 8px; min-height: auto; }
+  .hero { padding: 20px 0 16px; gap: 16px; }
+  .panel { padding: 16px; border-radius: 14px; }
+  .form-grid, .scores-strip, .framing-sliders { grid-template-columns: 1fr; }
+  .format-toggle, .tab-row, .studio-controls { flex-wrap: wrap; }
+  .toggle-btn { padding: 6px 10px; font-size: 12px; }
+  .canvas-stage { min-height: 260px; padding: 10px; }
+  .footer { flex-direction: column; gap: 6px; padding: 18px 0 28px; }
+}

@@ -1,27 +1,29 @@
 """
-Builds video/rescueready_demo_1080p.mp4 (~2:25, strictly < 3:00 YouTube-ready H.264/AAC 1080p30)
-using msedge-tts narration + live browser screenshots + 1600x900 engineering/benchmark PNGs.
+Builds video/rescueready_demo_1080p.mp4 (~2:35, strictly < 3:00 YouTube-ready H.264/AAC 1080p30)
+and video/rescueready_demo_en.srt using msedge-tts narration, live browser screenshots,
+1600x900 engineering/benchmark PNGs, and crisp burned-in English subtitles via Pillow.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-import os
 ROOT = Path(__file__).resolve().parent.parent
 TMP = ROOT / "video" / "tmp"
 OUT_MP4 = ROOT / "video" / "rescueready_demo_1080p.mp4"
+OUT_SRT = ROOT / "video" / "rescueready_demo_en.srt"
 FFMPEG = os.environ.get("FFMPEG_PATH", "ffmpeg")
 NODE = os.environ.get("NODE_PATH_BIN", "node")
 TTS_DIR = Path(os.environ.get("TTS_DIR", str(ROOT / "video" / "tts")))
 
 W, H = 1920, 1080
 NAVY = (19, 42, 46)
-NAVY_2 = (29, 68, 74)
 CREAM = (250, 248, 245)
 EMERALD = (5, 150, 105)
 EMERALD_LT = (52, 211, 153)
@@ -41,15 +43,77 @@ def load_font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
-def compose_slide(src_path: Path, step_idx: int, total: int, badge: str, title: str, subtitle: str, out_png: Path):
+def format_srt_ts(seconds: float) -> str:
+    total_ms = max(0, int(round(seconds * 1000)))
+    hh = total_ms // 3_600_000
+    mm = (total_ms % 3_600_000) // 60_000
+    ss = (total_ms % 60_000) // 1000
+    ms = total_ms % 1000
+    return f"{hh:02d}:{mm:02d}:{ss:02d},{ms:03d}"
+
+
+def split_caption_chunks(text: str, max_chars: int = 86) -> list[str]:
+    """Split narration on sentence/clause boundaries into readable 1-2 line captions."""
+    cleaned = re.sub(r"\s+", " ", text.strip())
+    sentences = re.split(r"(?<=[.!?])\s+", cleaned)
+    chunks: list[str] = []
+    for sent in sentences:
+        if not sent:
+            continue
+        if len(sent) <= max_chars:
+            chunks.append(sent)
+            continue
+        clauses = re.split(r"(?<=,)\s+|(?<=;)\s+", sent)
+        buf = ""
+        for cl in clauses:
+            cand = f"{buf} {cl}".strip() if buf else cl
+            if len(cand) <= max_chars:
+                buf = cand
+            else:
+                if buf:
+                    chunks.append(buf)
+                if len(cl) <= max_chars:
+                    buf = cl
+                else:
+                    words = cl.split()
+                    sub = ""
+                    for w in words:
+                        wc = f"{sub} {w}".strip() if sub else w
+                        if len(wc) <= max_chars:
+                            sub = wc
+                        else:
+                            if sub:
+                                chunks.append(sub)
+                            sub = w
+                    buf = sub
+        if buf:
+            chunks.append(buf)
+    return chunks
+
+
+def wrap_caption_lines(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, max_w: int) -> list[str]:
+    words = text.split()
+    lines: list[str] = []
+    cur = ""
+    for w in words:
+        cand = f"{cur} {w}".strip() if cur else w
+        if draw.textlength(cand, font=font) <= max_w or not cur:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines[:2]
+
+
+def compose_base_slide(src_path: Path, step_idx: int, total: int, badge: str, title: str, subtitle: str) -> Image.Image:
     canvas = Image.new("RGB", (W, H), NAVY)
     draw = ImageDraw.Draw(canvas)
 
-    # Subtle top-right accent glow
     draw.rectangle((0, 0, W, 6), fill=EMERALD)
     draw.rectangle((0, 0, int(W * step_idx / total), 6), fill=EMERALD_LT)
 
-    # Top header bar
     f_badge = load_font(15, bold=True)
     f_step = load_font(15, bold=True)
     f_title = load_font(28, bold=True)
@@ -60,7 +124,6 @@ def compose_slide(src_path: Path, step_idx: int, total: int, badge: str, title: 
     draw.text((70, 28), badge, font=f_badge, fill=WHITE)
     draw.text((W - 56, 28), f"{step_idx} / {total}  ·  rescueready.kittenlabs.dev", font=f_step, fill=SLATE, anchor="ra")
 
-    # Main content frame (cream stage with subtle border)
     sx0, sy0, sx1, sy1 = 56, 68, W - 56, H - 118
     draw.rounded_rectangle((sx0, sy0, sx1, sy1), radius=18, fill=CREAM, outline=(52, 86, 92), width=2)
 
@@ -77,18 +140,52 @@ def compose_slide(src_path: Path, step_idx: int, total: int, badge: str, title: 
         py = sy0 + (sy1 - sy0 - nh) // 2
         canvas.paste(resized, (px, py))
 
-    # Bottom lower-third narration caption bar
     draw.text((56, H - 96), title, font=f_title, fill=WHITE)
     draw.text((56, H - 56), subtitle, font=f_sub, fill=SLATE)
     draw.text((W - 56, H - 72), "RescueReady Studio  ·  MIT Open Source", font=f_step, fill=EMERALD_LT, anchor="ra")
+    return canvas
 
-    canvas.save(out_png, format="PNG", optimize=True)
+
+def draw_subtitle_overlay(base_img: Image.Image, caption: str, out_png: Path):
+    img = base_img.convert("RGBA")
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    f_cap = load_font(25, bold=True)
+
+    sx1_margin = 148
+    max_text_w = W - sx1_margin * 2 - 56
+    lines = wrap_caption_lines(draw, caption, f_cap, max_text_w)
+    line_h = 34
+    text_w = max((draw.textlength(ln, font=f_cap) for ln in lines), default=0)
+    pill_w = int(text_w) + 52
+    pill_h = len(lines) * line_h + 22
+    pill_x0 = (W - pill_w) // 2
+    sy1 = H - 118
+    pill_y1 = sy1 - 16
+    pill_y0 = pill_y1 - pill_h
+
+    draw.rounded_rectangle(
+        (pill_x0, pill_y0, pill_x0 + pill_w, pill_y1),
+        radius=16,
+        fill=(12, 27, 30, 224),
+        outline=(52, 211, 153, 120),
+        width=2,
+    )
+    for i, ln in enumerate(lines):
+        ly = pill_y0 + 11 + i * line_h
+        draw.text((W // 2, ly), ln, font=f_cap, fill=(255, 255, 255, 255), anchor="ma")
+
+    combined = Image.alpha_composite(img, overlay).convert("RGB")
+    combined.save(out_png, format="PNG", optimize=True)
 
 
 def synthesize_tts(scenes):
+    missing = [s for s in scenes if not (TMP / f"{s['id']}.mp3").exists()]
+    if not missing:
+        print("  Reusing cached TTS mp3 files...")
+        return
     js_path = TMP / "gen_tts.mjs"
-    items_json = json.dumps([{"id": s["id"], "text": s["voice"]} for s in scenes])
-    # Import msedge-tts from .tools/tts/node_modules
+    items_json = json.dumps([{"id": s["id"], "text": s["voice"]} for s in missing])
     tts_pkg = (TTS_DIR / "node_modules" / "msedge-tts" / "dist" / "index.js").as_posix()
     out_dir = TMP.as_posix()
     js = f"""
@@ -125,17 +222,17 @@ def get_duration(media_path: Path) -> float:
 
 def main():
     if len(sys.argv) < 5:
-        print("Usage: python build_demo_video.py <hero.png> <batch_ranker.png> <bm_card.png> <fundraising_cost.png>")
+        print("Usage: python build_demo_video.py <hero.png> <framing.png> <multilang.png> <fundraising.png>")
         sys.exit(2)
 
     shot_hero = Path(sys.argv[1])
-    shot_batch = Path(sys.argv[2])
-    shot_bm = Path(sys.argv[3])
+    shot_framing = Path(sys.argv[2])
+    shot_multilang = Path(sys.argv[3])
     shot_fund = Path(sys.argv[4])
     shot_eng = ROOT / "assets" / "rescueready_engineering_flow.png"
     shot_cmp = ROOT / "assets" / "rescueready_model_comparison.png"
 
-    for p in (shot_hero, shot_batch, shot_bm, shot_fund, shot_eng, shot_cmp):
+    for p in (shot_hero, shot_framing, shot_multilang, shot_fund, shot_eng, shot_cmp):
         assert p.exists(), f"Missing frame image: {p}"
 
     TMP.mkdir(parents=True, exist_ok=True)
@@ -151,19 +248,19 @@ def main():
         },
         {
             "id": "scene_02",
-            "img": shot_batch,
-            "badge": "BATCH RANKER",
-            "title": "Drop Multiple Photos, Rank the Best Cover in 1 Second",
-            "subtitle": "55.0% of 11,577 multi-photo archive pets had a secondary photo scoring 3+ pts above the chosen cover",
-            "voice": "Volunteers usually take several smartphone photos for every rescue pet. In fact, across eleven thousand five hundred multi-photo listings in the PetFinder archive, fifty-five percent had a secondary photo scoring at least three points higher than the cover. Dropping up to eight photos here ranks the strongest cover locally, flags risks like group shots or blur, and never crops vertical portraits by default.",
+            "img": shot_framing,
+            "badge": "BATCH & FRAMING",
+            "title": "Rank Multi-Photo Covers & Frame Pets Without Cropping",
+            "subtitle": "55.0% of 11,577 multi-photo pets had a secondary shot 3+ pts above cover  ·  Auto / Top / Center / Low presets",
+            "voice": "Volunteers usually take several smartphone photos for every rescue pet. Across eleven thousand five hundred multi-photo listings in the PetFinder archive, fifty-five percent had a secondary photo scoring at least three points higher than the cover. Dropping up to eight photos ranks the strongest cover locally, flags risks like group shots or blur, and gives one-click Auto, Top, Center, and Low framing presets plus no-crop portrait mode.",
         },
         {
             "id": "scene_03",
-            "img": shot_bm,
-            "badge": "MULTILINGUAL",
-            "title": "Adoption Cards with Wait Time, Keywords & Live QR Code",
-            "subtitle": "One-click English, Bahasa Melayu, and Chinese frames  ·  Square 1:1 & Story 9:16 PNG exports",
-            "voice": "Each card turns raw photos into a clear, shareable story with optional waiting days, up to four editable personality chips, and a real client-side QR code linking straight to the shelter page. Because PetFinder.my serves a multilingual community, volunteers can switch card frames between English, Bahasa Melayu, and Chinese in one click, and download Square or Story PNGs free forever.",
+            "img": shot_multilang,
+            "badge": "4 LANGUAGES",
+            "title": "Adoption Cards in English, BM, Chinese & Tamil",
+            "subtitle": "EN / BM / Chinese / Tamil frames, localized chips & bios  ·  Live QR code  ·  Square 1:1 & Story 9:16 PNGs",
+            "voice": "Each card turns raw photos into a clear, shareable story with optional waiting days, up to four editable personality chips, and a real client-side QR code linking straight to the shelter page. Because PetFinder.my serves a multilingual community, volunteers can switch card frames between English, Bahasa Melayu, Chinese, and Tamil in one click, and download Square or Story PNGs free forever.",
         },
         {
             "id": "scene_04",
@@ -194,40 +291,98 @@ def main():
     print("1. Synthesizing TTS narration...")
     synthesize_tts(scenes)
 
-    print("2. Composing 1920x1080 slides & encoding per-scene clips...")
+    print("2. Composing 1920x1080 slides with burned-in English subtitles...")
     concat_lines = []
-    total_dur = 0.0
+    srt_entries = []
+    srt_idx = 1
+    cursor = 0.0
+    pad_tail = 0.25
+
     for idx, s in enumerate(scenes, 1):
-        frame_png = TMP / f"{s['id']}.png"
         audio_mp3 = TMP / f"{s['id']}.mp3"
         clip_mp4 = TMP / f"{s['id']}.mp4"
-        compose_slide(s["img"], idx, len(scenes), s["badge"], s["title"], s["subtitle"], frame_png)
         aud_dur = get_duration(audio_mp3)
-        clip_dur = aud_dur + 0.55
-        total_dur += clip_dur
-        print(f"  {s['id']}: audio={aud_dur:.2f}s -> clip={clip_dur:.2f}s")
+        clip_dur = aud_dur + pad_tail
+
+        base_img = compose_base_slide(s["img"], idx, len(scenes), s["badge"], s["title"], s["subtitle"])
+        chunks = split_caption_chunks(s["voice"], max_chars=112)
+        weights = [max(8, len(c)) for c in chunks]
+        total_w = float(sum(weights))
+
+        seg_concat_lines = []
+        local_t = 0.0
+        for ci, (chunk, w) in enumerate(zip(chunks, weights)):
+            if ci == len(chunks) - 1:
+                seg_dur = max(0.8, aud_dur - local_t)
+                video_seg_dur = seg_dur + pad_tail
+            else:
+                seg_dur = aud_dur * (w / total_w)
+                video_seg_dur = seg_dur
+
+            srt_entries.append(
+                f"{srt_idx}\n{format_srt_ts(cursor + local_t)} --> {format_srt_ts(cursor + local_t + seg_dur)}\n{chunk}\n"
+            )
+            srt_idx += 1
+
+            frame_png = TMP / f"{s['id']}_cap_{ci:02d}.png"
+            seg_mp4 = TMP / f"{s['id']}_cap_{ci:02d}.mp4"
+            draw_subtitle_overlay(base_img, chunk, frame_png)
+
+            subprocess.run(
+                [
+                    FFMPEG, "-y",
+                    "-loop", "1", "-framerate", "30", "-i", str(frame_png),
+                    "-t", f"{video_seg_dur:.3f}",
+                    "-vf", "format=yuv420p",
+                    "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-tune", "stillimage",
+                    "-an",
+                    str(seg_mp4),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            seg_concat_lines.append(f"file '{seg_mp4.as_posix()}'")
+            local_t += seg_dur
+
+        seg_list_txt = TMP / f"{s['id']}_segs.txt"
+        seg_list_txt.write_text("\n".join(seg_concat_lines) + "\n", encoding="utf-8")
+        vid_only_mp4 = TMP / f"{s['id']}_vid.mp4"
+        subprocess.run(
+            [
+                FFMPEG, "-y",
+                "-f", "concat", "-safe", "0", "-i", str(seg_list_txt),
+                "-c:v", "copy",
+                str(vid_only_mp4),
+            ],
+            check=True,
+            capture_output=True,
+        )
 
         subprocess.run(
             [
                 FFMPEG, "-y",
-                "-loop", "1", "-framerate", "30", "-i", str(frame_png),
+                "-i", str(vid_only_mp4),
                 "-i", str(audio_mp3),
-                "-t", f"{clip_dur:.3f}",
-                "-vf", "format=yuv420p",
-                "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-tune", "stillimage",
+                "-c:v", "copy",
                 "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
-                "-af", "apad=pad_dur=0.6",
+                "-af", f"apad=pad_dur={pad_tail + 0.1:.2f}",
+                "-shortest",
                 str(clip_mp4),
             ],
             check=True,
             capture_output=True,
         )
-        concat_lines.append(f"file '{clip_mp4.as_posix()}'")
 
+        actual_dur = get_duration(clip_mp4)
+        print(f"  {s['id']}: audio={aud_dur:.2f}s | captions={len(chunks)} | clip={actual_dur:.2f}s")
+        concat_lines.append(f"file '{clip_mp4.as_posix()}'")
+        cursor += actual_dur
+
+    OUT_SRT.write_text("\n".join(srt_entries) + "\n", encoding="utf-8")
     concat_txt = TMP / "concat.txt"
     concat_txt.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
 
-    print(f"3. Stitching {len(scenes)} clips (est. total {total_dur:.1f}s)...")
+    print(f"3. Stitching {len(scenes)} clips (est. total {cursor:.1f}s)...")
     subprocess.run(
         [
             FFMPEG, "-y",
@@ -241,7 +396,7 @@ def main():
     )
     final_dur = get_duration(OUT_MP4)
     size_mb = OUT_MP4.stat().st_size / (1024 * 1024)
-    print(f"DONE: {OUT_MP4} | duration={final_dur:.1f}s | size={size_mb:.2f} MB")
+    print(f"DONE: {OUT_MP4} | duration={final_dur:.1f}s | size={size_mb:.2f} MB | srt={OUT_SRT}")
 
 
 if __name__ == "__main__":

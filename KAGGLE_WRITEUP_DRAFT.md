@@ -2,7 +2,7 @@
 
 **Live Working App:** https://rescueready.kittenlabs.dev (no signup, 100% browser-local ONNX)  
 **Target Awards:** Main Track + Budget Deployment Award ($5,000)  
-**Planned Open-Source License:** MIT / Apache-2.0 (both ML pipeline and web app)  
+**Open-Source Code (MIT):** https://github.com/kittenlabsxrm-web/rescueready-studio  
 **Compliance:** Zero live PetFinder.my scraping; zero physical merchandise; all starter data used strictly offline for training and honest evaluation.
 
 ---
@@ -76,7 +76,7 @@ Adding visual features from all `58,311` photos boosted LightGBM **QWK by +0.070
 
 RescueReady Studio ships working end-to-end features tested on fresh images:
 - **Batch Multi-Photo Cover Ranker:** Drop up to 8 photos; local ONNX ranks `#1 Best Cover / #2 Backup` and flags composition risks.
-- **Non-Cropping Smart Card Framing:** Auto-detects portrait photos (`aspect < 0.90`) on `Square 1:1` and switches to `Full Photo (No Crop)` with blurred matching backdrop and soft shadow. Landscape images use `detectSmartFocalY` plus manual Focal Y, Zoom, and one-click lighting enhancement.
+- **Non-Cropping Smart Card Framing:** Auto-detects portrait photos (`aspect < 0.90`) on `Square 1:1` and switches to `Full Photo (No Crop)` with blurred matching backdrop and soft shadow. Landscape images use lower-frame-aware `detectSmartFocalY`, one-click `Auto / Top (Ears) / Center / Low (Snout)` framing presets, manual Focal Y, Zoom, and one-click lighting enhancement inside a mobile-responsive studio layout.
 - **Storytelling & Localization:** Displays optional `Days in Shelter`, 4 editable personality keyword chips, a live client-side scannable QR code (`qrcode.js`), and one-click **English / Bahasa Melayu / Chinese / Tamil** templates (`Square 1:1` & `Story 9:16` PNG exports).
 - **Digital Fundraising (Zero Pay-to-Boost on Shelters):** Core shelter tools and QR cards remain free forever. Revenue flows from two honest paths (payment checkout simulated in sandbox, clearly labeled):
   1. **Pay-What-You-Want Supporter Packs (`$3 / $10 / $25`):** Pet lovers unlock high-res watermark-free card packs; net proceeds route to allowlisted verified rescues (regional processor and FX fees disclosed transparently, never hard-promising a single global net figure).
@@ -100,4 +100,5 @@ RescueReady Studio ships working end-to-end features tested on fresh images:
 ## 6. Reproducibility & Next Steps
 - **Live Demo:** https://rescueready.kittenlabs.dev
 - **Full Experiment Logs:** `experiments/EXPERIMENT_HISTORY.md`, `experiments/backbone_pareto.json`, `experiments/run_02_metrics_report.json`
-- **Next Milestones Before Close:** Publish the attached reproducible Kaggle Notebook, recruit 1 to 2 small rescues for honest real-world pilot feedback, and release source code under MIT / Apache-2.0.
+- **Source Code (MIT):** https://github.com/kittenlabsxrm-web/rescueready-studio (full ML pipeline, benchmarks, and 4-language `EN / BM / ZH / TA` web studio)
+- **Next Milestones Before Close:** Share the English-subtitled v2 demo video and recruit 1 to 2 small rescues for honest real-world pilot feedback before the February 28, 2027 deadline.
