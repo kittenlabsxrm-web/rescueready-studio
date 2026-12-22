@@ -62,7 +62,10 @@
       <div class="panel">
         <div class="panel-head">
           <h2>1. Analyze Pet Photo (Local Only)</h2>
-          <span class="mode-badge" id="modelModeBadge">Heuristic Preview · ONNX Ready</span>
+          <div class="panel-head-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnNewPet">New Pet</button>
+            <span class="mode-badge" id="modelModeBadge">Heuristic Preview · ONNX Ready</span>
+          </div>
         </div>
 
         <label class="dropzone" id="dropzone" for="photoInput">
@@ -139,10 +142,14 @@
             </select>
           </label>
           <label class="field">
-            <span>Listing Photo Count</span>
-            <input id="photoAmt" type="number" min="1" max="20" value="2" />
+            <span>Listing Photo Count (triage)</span>
+            <input id="photoAmt" type="number" min="1" max="20" step="1" value="2" />
           </label>
           <label class="field">
+            <span>Location (City / State, optional)</span>
+            <input id="petLocation" type="text" maxlength="32" placeholder="e.g. Selangor, KL, Penang" />
+          </label>
+          <label class="field field-full">
             <span>Shelter / Rescue Name (editable, auto-saved)</span>
             <input id="shelterName" type="text" list="shelterPresets" value="Example Shelter A" maxlength="48" placeholder="Your shelter or foster group" />
             <datalist id="shelterPresets">
@@ -153,7 +160,8 @@
           </label>
           <label class="field field-full">
             <span>Short Bio / Rescue Note</span>
-            <textarea id="petBio" rows="2">Gentle litter-trained tabby looking for a calm indoor home.</textarea>
+            <textarea id="petBio" rows="2" maxlength="260">Gentle litter-trained tabby looking for a calm indoor home.</textarea>
+            <span class="field-hint field-warn" id="bioLangHint" hidden></span>
           </label>
           <label class="field field-full">
             <span>Story Keywords (comma-separated, up to 4 chips on card)</span>
@@ -172,12 +180,13 @@
             <span>Official Shelter Adoption / Donation Link (encoded into live QR &amp; caption)</span>
             <input id="qrUrl" type="url" value="https://rescueready.kittenlabs.dev/#demo-shelter" />
             <span class="field-hint">Paste your PetFinder.my listing, WhatsApp link, or official shelter donation page.</span>
+            <span class="field-hint field-warn" id="qrUrlHint" hidden></span>
           </label>
         </div>
       </div>
 
       <!-- Right: Live Canvas Card Studio -->
-      <div class="panel panel-sticky">
+      <div class="panel panel-sticky" id="studioCardPanel">
         <div class="panel-head">
           <h2>2. Adoption Card Studio</h2>
           <div class="studio-controls">
@@ -409,8 +418,10 @@
     </div>
   </div>
 
+  <button type="button" class="mobile-jump-btn" id="btnMobileJump" aria-label="Jump to Card Preview">Preview Card ↓</button>
+
   <footer class="footer container">
-    <span>RescueReady Studio v2 · Built by KittenLabs for Kaggle PetFinder.my AI Fur Good</span>
+    <span>RescueReady Studio v3.2 · Built by KittenLabs for Kaggle PetFinder.my AI Fur Good</span>
     <span><a href="https://github.com/kittenlabsxrm-web/rescueready-studio" target="_blank" rel="noopener noreferrer">MIT Open Source on GitHub</a> · Zero Live PetFinder.my Scraping</span>
   </footer>
 

@@ -61,12 +61,69 @@
         PREF_KEY,
         JSON.stringify({
           shelterName: els.shelterName ? els.shelterName.value.trim() : "",
+          petLocation: els.petLocation ? els.petLocation.value.trim() : "",
           qrUrl: els.qrUrl ? els.qrUrl.value.trim() : "",
           lang: state.lang,
           theme: state.theme,
         })
       );
     } catch (_) {}
+  }
+
+  const activeObjectUrls = new Set();
+
+  function trackObjectUrl(url) {
+    if (url && String(url).startsWith("blob:")) activeObjectUrls.add(url);
+    return url;
+  }
+
+  function revokeAllObjectUrls() {
+    activeObjectUrls.forEach((u) => {
+      try { URL.revokeObjectURL(u); } catch (_) {}
+    });
+    activeObjectUrls.clear();
+  }
+
+  function clampInt(val, min, max, fallback) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(n)));
+  }
+
+  function downscaleFileToObjectUrl(file, maxSide = 1400) {
+    return new Promise((resolve) => {
+      const rawUrl = URL.createObjectURL(file);
+      const tmpImg = new Image();
+      tmpImg.onload = () => {
+        const iw = tmpImg.naturalWidth || tmpImg.width || 1;
+        const ih = tmpImg.naturalHeight || tmpImg.height || 1;
+        const scale = Math.min(1, maxSide / Math.max(iw, ih));
+        if (scale >= 0.999) {
+          resolve(trackObjectUrl(rawUrl));
+          return;
+        }
+        try {
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(iw * scale));
+          c.height = Math.max(1, Math.round(ih * scale));
+          const ctx = c.getContext("2d");
+          ctx.drawImage(tmpImg, 0, 0, c.width, c.height);
+          c.toBlob(
+            (blob) => {
+              URL.revokeObjectURL(rawUrl);
+              if (blob) resolve(trackObjectUrl(URL.createObjectURL(blob)));
+              else resolve(trackObjectUrl(URL.createObjectURL(file)));
+            },
+            "image/jpeg",
+            0.88
+          );
+        } catch (_) {
+          resolve(trackObjectUrl(rawUrl));
+        }
+      };
+      tmpImg.onerror = () => resolve(trackObjectUrl(rawUrl));
+      tmpImg.src = rawUrl;
+    });
   }
 
   const els = {
@@ -85,9 +142,16 @@
     daysWaiting: document.getElementById("daysWaiting"),
     petVaccinated: document.getElementById("petVaccinated"),
     petBio: document.getElementById("petBio"),
+    bioLangHint: document.getElementById("bioLangHint"),
     petKeywords: document.getElementById("petKeywords"),
+    petLocation: document.getElementById("petLocation"),
     qrUrl: document.getElementById("qrUrl"),
+    qrUrlHint: document.getElementById("qrUrlHint"),
     shelterName: document.getElementById("shelterName"),
+    btnNewPet: document.getElementById("btnNewPet"),
+    btnMobileJump: document.getElementById("btnMobileJump"),
+    studioSection: document.getElementById("studio"),
+    studioCardPanel: document.getElementById("studioCardPanel"),
     appealScore: document.getElementById("appealScore"),
     appealBar: document.getElementById("appealBar"),
     appealPercentile: document.getElementById("appealPercentile"),
@@ -303,7 +367,20 @@
     tips.forEach((t) => {
       const li = document.createElement("li");
       li.className = t.ok ? "tip-ok" : "tip-warn";
-      li.innerHTML = `<span class="tip-badge">${t.ok ? "✓" : "!"}</span><div><strong>${t.label}</strong><div style="font-size:12px;color:#526569">${t.detail}</div></div>`;
+      const badge = document.createElement("span");
+      badge.className = "tip-badge";
+      badge.textContent = t.ok ? "✓" : "!";
+      const body = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = String(t.label || "");
+      const detail = document.createElement("div");
+      detail.style.fontSize = "12px";
+      detail.style.color = "#526569";
+      detail.textContent = String(t.detail || "");
+      body.appendChild(strong);
+      body.appendChild(detail);
+      li.appendChild(badge);
+      li.appendChild(body);
       els.tipsList.appendChild(li);
     });
   }
@@ -311,6 +388,7 @@
   function renderBatchStrip() {
     if (!state.batchItems.length) {
       els.batchStrip.hidden = true;
+      els.batchGrid.innerHTML = "";
       return;
     }
     els.batchStrip.hidden = false;
@@ -320,10 +398,30 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "batch-item" + (idx === state.activeBatchIdx ? " active" : "");
-      const rankLbl = idx === 0 ? "#1 Best Cover" : `#${idx + 1} Backup`;
+      btn.setAttribute("aria-pressed", idx === state.activeBatchIdx ? "true" : "false");
+
+      const img = document.createElement("img");
+      img.src = item.src;
+      img.alt = String(item.name || `Photo ${idx + 1}`);
+
+      const rankDiv = document.createElement("div");
+      rankDiv.className = "batch-rank";
+      rankDiv.textContent = idx === 0 ? "#1 Best Cover" : `#${idx + 1} Backup`;
+
+      const metaDiv = document.createElement("div");
+      metaDiv.className = "batch-meta";
+      metaDiv.textContent = `Quality ${item.result.photoQuality ?? item.result.appeal}/100`;
+
       const topWarn = item.result.tips.find((t) => !t.ok);
-      const flagTxt = topWarn ? topWarn.label : "Clean framing";
-      btn.innerHTML = `<img src="${item.src}" alt="${item.name}" /><div class="batch-rank">${rankLbl}</div><div class="batch-meta">Quality ${item.result.photoQuality ?? item.result.appeal}/100</div><div class="batch-flag">${flagTxt}</div>`;
+      const flagDiv = document.createElement("div");
+      flagDiv.className = "batch-flag";
+      flagDiv.textContent = topWarn ? topWarn.label : "Clean framing";
+
+      btn.appendChild(img);
+      btn.appendChild(rankDiv);
+      btn.appendChild(metaDiv);
+      btn.appendChild(flagDiv);
+
       btn.addEventListener("click", () => {
         state.activeBatchIdx = idx;
         state.imageLoadId++;
@@ -347,12 +445,13 @@
   async function handleFiles(fileList) {
     const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/")).slice(0, 8);
     if (!files.length) return;
+    revokeAllObjectUrls();
     if (files.length === 1) {
       state.batchItems = [];
       renderBatchStrip();
-      const reader = new FileReader();
-      reader.onload = () => loadImageFromSrc(reader.result);
-      reader.readAsDataURL(files[0]);
+      const objUrl = await downscaleFileToObjectUrl(files[0]);
+      await loadImageFromSrc(objUrl);
+      els.photoAmt.value = "1";
       return;
     }
 
@@ -362,14 +461,16 @@
 
     const loaded = [];
     for (const file of files) {
-      const dataUrl = await new Promise((resolve) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.readAsDataURL(file);
-      });
-      const { img } = await loadImageElement(dataUrl);
-      const result = await window.RescueReadyInference.analyzeImage(img);
-      loaded.push({ name: file.name, src: dataUrl, img, result });
+      try {
+        const objUrl = await downscaleFileToObjectUrl(file);
+        const { img } = await loadImageElement(objUrl);
+        const result = await window.RescueReadyInference.analyzeImage(img);
+        loaded.push({ name: file.name, src: objUrl, img, result });
+      } catch (_) {}
+    }
+    if (!loaded.length) {
+      els.batchHead.textContent = "Could not decode selected image files (try JPG or PNG).";
+      return;
     }
     loaded.sort((a, b) => (b.result.rankScore ?? b.result.appeal) - (a.result.rankScore ?? a.result.appeal) || b.result.rawScore - a.result.rawScore);
     state.batchItems = loaded;
@@ -452,46 +553,48 @@
   function buildSocialCaption(lang) {
     const name = els.petName.value.trim() || "Sweet Pet";
     const isDog = els.petType.value === "1";
-    const ageNum = Number(els.petAge.value) || 1;
-    const fee = Number(els.petFee.value) || 0;
-    const days = Number(els.daysWaiting.value) || 0;
+    const ageNum = clampInt(els.petAge.value, 1, 300, 12);
+    const fee = clampInt(els.petFee.value, 0, 10000, 0);
+    const days = clampInt(els.daysWaiting.value, 0, 3650, 0);
+    const loc = els.petLocation ? els.petLocation.value.trim() : "";
     const vac = els.petVaccinated.value === "1";
     const bio = els.petBio.value.trim();
     const kws = parseKeywords();
     const shelter = getActiveShelterLabel();
     const url = els.qrUrl.value.trim() || "https://rescueready.kittenlabs.dev/#demo-shelter";
     const tagStr = kws.map((k) => `#${k.replace(/[^a-zA-Z0-9]+/g, "")}`).filter((t) => t.length > 1).join(" ");
+    const locPart = loc ? `, ${loc}` : "";
 
     if (lang === "bm") {
       const sp = isDog ? "Anjing" : "Kucing";
       const ageTxt = ageNum >= 12 ? `${(ageNum / 12).toFixed(1)} tahun` : `${ageNum} bulan`;
-      const vacTxt = vac ? "Sudah divaksin" : "Semak status vaksin";
+      const vacTxt = vac ? "Sudah divaksin" : els.petVaccinated.value === "2" ? "Belum divaksin" : "Semak status vaksin";
       const feeTxt = fee > 0 ? `MYR ${fee}` : "Percuma";
-      const waitTxt = days > 0 ? `\nMenunggu rumah baru: ${Math.round(days)} hari` : "";
-      return `Jom ambil angkat ${name}! (${sp}, ${ageTxt})\n${vacTxt} | Yuran: ${feeTxt}${waitTxt}\n\n${bio}\n\nPenerima: ${shelter}\nPautan rasmi / sokongan: ${url}${tagStr ? `\n${tagStr}` : ""}\n#AdoptDontShop #RescueReady`;
+      const waitTxt = days > 0 ? `\nMenunggu rumah baru: ${days} hari` : "";
+      return `Jom ambil angkat ${name}! (${sp}, ${ageTxt}${locPart})\n${vacTxt} | Yuran: ${feeTxt}${waitTxt}\n\n${bio}\n\nAmbil angkat dari: ${shelter}\nPautan rasmi: ${url}${tagStr ? `\n${tagStr}` : ""}\n#AdoptDontShop #RescueReady`;
     }
     if (lang === "zh") {
       const sp = isDog ? "狗狗" : "猫咪";
       const ageTxt = ageNum >= 12 ? `${(ageNum / 12).toFixed(1)} 岁` : `${ageNum} 个月`;
-      const vacTxt = vac ? "已接种疫苗" : "需核实疫苗状态";
+      const vacTxt = vac ? "已接种疫苗" : els.petVaccinated.value === "2" ? "未接种疫苗" : "需核实疫苗状态";
       const feeTxt = fee > 0 ? `MYR ${fee}` : "免费领养";
-      const waitTxt = days > 0 ? `\n已在救助站等待：${Math.round(days)} 天` : "";
-      return `领养代替购买 | 认识 ${name}（${sp}，${ageTxt}）\n${vacTxt} | 领养费：${feeTxt}${waitTxt}\n\n${bio}\n\n受助机构：${shelter}\n官方领养/助养链接：${url}${tagStr ? `\n${tagStr}` : ""}\n#领养代替购买 #RescueReady`;
+      const waitTxt = days > 0 ? `\n已在救助站等待：${days} 天` : "";
+      return `领养代替购买 | 认识 ${name}（${sp}，${ageTxt}${loc ? `，${loc}` : ""}）\n${vacTxt} | 领养费：${feeTxt}${waitTxt}\n\n${bio}\n\n领养机构：${shelter}\n官方领养/助养链接：${url}${tagStr ? `\n${tagStr}` : ""}\n#领养代替购买 #RescueReady`;
     }
     if (lang === "ta") {
       const sp = isDog ? "நாய்" : "பூனை";
       const ageTxt = ageNum >= 12 ? `${(ageNum / 12).toFixed(1)} வயது` : `${ageNum} மாதம்`;
-      const vacTxt = vac ? "தடுப்பூசி போடப்பட்டுள்ளது" : "தடுப்பூசி நிலை சரிபார்க்கவும்";
+      const vacTxt = vac ? "தடுப்பூசி போடப்பட்டுள்ளது" : els.petVaccinated.value === "2" ? "தடுப்பூசி இல்லை" : "தடுப்பூசி நிலை சரிபார்க்கவும்";
       const feeTxt = fee > 0 ? `MYR ${fee}` : "இலவசம்";
-      const waitTxt = days > 0 ? `\nகாத்திருப்பு: ${Math.round(days)} நாட்கள்` : "";
-      return `தத்தெடுக்க வாருங்கள்: ${name} (${sp}, ${ageTxt})\n${vacTxt} | கட்டணம்: ${feeTxt}${waitTxt}\n\n${bio}\n\nநிறுவனம்: ${shelter}\nஅதிகாரப்பூர்வ இணைப்பு: ${url}${tagStr ? `\n${tagStr}` : ""}\n#AdoptDontShop #RescueReady`;
+      const waitTxt = days > 0 ? `\nகாத்திருப்பு: ${days} நாட்கள்` : "";
+      return `தத்தெடுக்க வாருங்கள்: ${name} (${sp}, ${ageTxt}${locPart})\n${vacTxt} | கட்டணம்: ${feeTxt}${waitTxt}\n\n${bio}\n\nதத்தெடுப்பு: ${shelter}\nஅதிகாரப்பூர்வ இணைப்பு: ${url}${tagStr ? `\n${tagStr}` : ""}\n#AdoptDontShop #RescueReady`;
     }
     const sp = isDog ? "Dog" : "Cat";
     const ageTxt = ageNum >= 12 ? `${(ageNum / 12).toFixed(1)} yrs` : `${ageNum} mo`;
-    const vacTxt = vac ? "Vaccinated" : "Check vet status";
+    const vacTxt = vac ? "Vaccinated" : els.petVaccinated.value === "2" ? "Not vaccinated" : "Check vet status";
     const feeTxt = fee > 0 ? `MYR ${fee}` : "Free";
-    const waitTxt = days > 0 ? `\nWaiting for a home: ${Math.round(days)} day${days === 1 ? "" : "s"}` : "";
-    return `Meet ${name} (${sp}, ${ageTxt})\n${vacTxt} | Adoption fee: ${feeTxt}${waitTxt}\n\n${bio}\n\nShelter: ${shelter}\nOfficial adoption / donation link: ${url}${tagStr ? `\n${tagStr}` : ""}\n#AdoptDontShop #RescueReady`;
+    const waitTxt = days > 0 ? `\nWaiting for a home: ${days} day${days === 1 ? "" : "s"}` : "";
+    return `Meet ${name} (${sp}, ${ageTxt}${locPart})\n${vacTxt} | Adoption fee: ${feeTxt}${waitTxt}\n\n${bio}\n\nAdopt from: ${shelter}\nOfficial link: ${url}${tagStr ? `\n${tagStr}` : ""}\n#AdoptDontShop #RescueReady`;
   }
 
   function csvCell(val) {
@@ -609,14 +712,16 @@
       ].join("\n");
       entries.push({ name: "captions_EN_BM_ZH_TA.txt", data: captionsDoc });
 
-      const header = ["pet_name", "species", "age_months", "vaccinated", "fee_myr", "days_waiting", "appeal_score", "priority_tier", "active_lang", "shelter", "official_url", "bio"].join(",");
+      const header = ["pet_name", "location", "species", "age_months", "vaccinated", "fee_myr", "days_waiting", "photo_quality", "pawpularity_proxy", "priority_tier", "active_lang", "shelter", "official_url", "bio"].join(",");
       const row = [
         els.petName.value.trim(),
+        els.petLocation ? els.petLocation.value.trim() : "",
         els.petType.value === "1" ? "Dog" : "Cat",
-        Number(els.petAge.value) || 1,
-        els.petVaccinated.value === "1" ? "Yes" : "No/Unsure",
-        Number(els.petFee.value) || 0,
-        Number(els.daysWaiting.value) || 0,
+        clampInt(els.petAge.value, 1, 300, 12),
+        els.petVaccinated.value === "1" ? "Yes" : els.petVaccinated.value === "2" ? "No" : "Not sure",
+        clampInt(els.petFee.value, 0, 10000, 0),
+        clampInt(els.daysWaiting.value, 0, 3650, 0),
+        state.photoQuality,
         state.appealScore,
         state.priorityTier,
         state.lang,
@@ -644,11 +749,48 @@
   }
 
   function parseKeywords() {
-    return (els.petKeywords.value || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, 4);
+    const seen = new Set();
+    const out = [];
+    for (const raw of (els.petKeywords.value || "").split(",")) {
+      const k = raw.trim();
+      if (!k) continue;
+      const lower = k.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      out.push(k);
+      if (out.length >= 4) break;
+    }
+    return out;
+  }
+
+  function updateBioLangHint() {
+    if (!els.bioLangHint) return;
+    const isCustom = state.activeSamplePreset === null && els.petBio.value.trim().length > 0;
+    if (isCustom && state.lang !== "en") {
+      els.bioLangHint.textContent = "Note: Custom bio text is not auto-translated. Edit your bio above to match the selected card language.";
+      els.bioLangHint.hidden = false;
+    } else {
+      els.bioLangHint.hidden = true;
+      els.bioLangHint.textContent = "";
+    }
+  }
+
+  function updateQrUrlHint() {
+    if (!els.qrUrlHint || !window.RescueReadyCard || !window.RescueReadyCard.validateQrUrl) return;
+    const raw = els.qrUrl.value.trim();
+    if (!raw) {
+      els.qrUrlHint.hidden = true;
+      els.qrUrlHint.textContent = "";
+      return;
+    }
+    const res = window.RescueReadyCard.validateQrUrl(raw);
+    if (!res.ok) {
+      els.qrUrlHint.textContent = res.message || "Enter a valid https:// link for the QR code.";
+      els.qrUrlHint.hidden = false;
+    } else {
+      els.qrUrlHint.hidden = true;
+      els.qrUrlHint.textContent = "";
+    }
   }
 
   let analyzeRunId = 0;
@@ -662,11 +804,16 @@
       updateScoreDisplay(res);
     }
 
+    const ageMonths = clampInt(els.petAge.value, 1, 300, 12);
+    const fee = clampInt(els.petFee.value, 0, 10000, 0);
+    const photoAmt = clampInt(els.photoAmt.value, 1, 20, 1);
+    const daysWaiting = clampInt(els.daysWaiting.value, 0, 3650, 0);
+
     const adopt = window.RescueReadyInference.predictAdoptionPriority({
       type: Number(els.petType.value),
-      ageMonths: Number(els.petAge.value) || 1,
-      fee: Number(els.petFee.value) || 0,
-      photoAmt: Number(els.photoAmt.value) || 1,
+      ageMonths,
+      fee,
+      photoAmt,
       vaccinated: Number(els.petVaccinated.value),
       bio: els.petBio.value,
       visual: state.lastVisualResult || null,
@@ -678,6 +825,8 @@
     const shelterLabel = getActiveShelterLabel();
     updateFramingGuidance();
     syncQuickChipsActive();
+    updateBioLangHint();
+    updateQrUrlHint();
     window.RescueReadyCard.drawAdoptionCard(els.cardCanvas, {
       format: state.format,
       lang: state.lang,
@@ -689,13 +838,14 @@
       imageEl: state.imageEl,
       appealScore: state.appealScore,
       priorityTier: state.priorityTier,
-      daysWaiting: Number(els.daysWaiting.value) || 0,
+      daysWaiting,
+      location: els.petLocation ? els.petLocation.value.trim() : "",
       keywords: parseKeywords(),
       qrUrl: els.qrUrl.value.trim(),
       petName: els.petName.value.trim(),
       petType: els.petType.value,
-      ageMonths: Number(els.petAge.value) || 1,
-      fee: Number(els.petFee.value) || 0,
+      ageMonths,
+      fee,
       vaccinated: els.petVaccinated.value,
       bio: els.petBio.value.trim(),
       shelterLabel,
@@ -705,19 +855,60 @@
 
   function downloadCard(suffix) {
     const a = document.createElement("a");
-    const slug = (els.petName.value || "pet").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const slug = (els.petName.value || "pet").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "pet";
     a.download = `rescueready-${slug}-${state.format}-${state.lang}-${suffix}.png`;
     a.href = els.cardCanvas.toDataURL("image/png");
     a.click();
   }
 
+  function computePwywCents(amt) {
+    const totalCents = Math.round(Number(amt) * 100);
+    const feeCents = Math.round((Number(amt) * 0.029 + 0.30) * 100);
+    const netCents = Math.max(0, totalCents - feeCents);
+    return { totalCents, feeCents, netCents };
+  }
+
   function updatePwywModal() {
     const amt = state.pwywAmount;
-    const fee = amt * 0.029 + 0.30;
-    const net = Math.max(0, amt - fee);
+    const { feeCents, netCents } = computePwywCents(amt);
     els.modalAmount.textContent = `$${amt.toFixed(2)} USD`;
-    els.modalFee.textContent = `~$${fee.toFixed(2)} USD`;
-    els.modalNet.textContent = `~$${net.toFixed(2)} USD`;
+    els.modalFee.textContent = `~$${(feeCents / 100).toFixed(2)} USD`;
+    els.modalNet.textContent = `~$${(netCents / 100).toFixed(2)} USD`;
+  }
+
+  function resetForNewPet() {
+    state.imageLoadId++;
+    revokeAllObjectUrls();
+    state.batchItems = [];
+    state.activeBatchIdx = 0;
+    state.imageEl = null;
+    state._lastImageEl = null;
+    state.lastVisualResult = null;
+    state.unlocked = false;
+    state.receiptId = null;
+    state.activeSamplePreset = null;
+    els.photoInput.value = "";
+    els.previewThumb.hidden = true;
+    els.previewThumb.removeAttribute("src");
+    els.dropPrompt.hidden = false;
+    els.petName.value = "";
+    els.petAge.value = "12";
+    els.petFee.value = "0";
+    els.daysWaiting.value = "0";
+    els.photoAmt.value = "1";
+    els.petVaccinated.value = "3";
+    els.petBio.value = "";
+    els.petKeywords.value = "";
+    els.appealScore.textContent = "--";
+    els.appealBar.style.width = "0%";
+    if (els.qualityVerdictBadge) {
+      els.qualityVerdictBadge.textContent = "Ready";
+      els.qualityVerdictBadge.classList.remove("is-mid", "is-low");
+    }
+    els.appealPercentile.textContent = "Drop 1 to 8 photos to analyze locally (0 bytes uploaded)";
+    els.tipsList.innerHTML = "";
+    renderBatchStrip();
+    recomputeAll(false);
   }
 
   function updateCostCalc() {
@@ -1027,26 +1218,62 @@
     });
   });
 
+  function closeCheckoutModal() {
+    if (els.checkoutModal.hidden) return;
+    els.checkoutModal.hidden = true;
+    if (els.btnOpenCheckout) els.btnOpenCheckout.focus();
+  }
+
   els.btnDownloadFree.addEventListener("click", () => downloadCard("shelter-free"));
   if (els.btnCopyCaption) els.btnCopyCaption.addEventListener("click", copyActiveCaption);
   if (els.btnExportZip) els.btnExportZip.addEventListener("click", exportKitZip);
+  if (els.btnNewPet) els.btnNewPet.addEventListener("click", resetForNewPet);
   els.btnOpenCheckout.addEventListener("click", () => {
     els.modalShelter.textContent = getActiveShelterLabel();
     els.receiptBox.hidden = true;
     updatePwywModal();
     els.checkoutModal.hidden = false;
+    if (els.btnCloseModal) els.btnCloseModal.focus();
   });
-  els.btnCloseModal.addEventListener("click", () => { els.checkoutModal.hidden = true; });
+  els.btnCloseModal.addEventListener("click", closeCheckoutModal);
+  els.checkoutModal.addEventListener("click", (e) => {
+    if (e.target === els.checkoutModal) closeCheckoutModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !els.checkoutModal.hidden) closeCheckoutModal();
+  });
   els.btnConfirmSandbox.addEventListener("click", () => {
     state.unlocked = true;
     state.receiptId = `RR-SANDBOX-${Date.now().toString(36).toUpperCase()}`;
-    const amt = state.pwywAmount;
-    const net = Math.max(0, amt - (amt * 0.029 + 0.30));
+    const { netCents } = computePwywCents(state.pwywAmount);
     els.receiptBox.hidden = false;
-    els.receiptBox.textContent = `Simulated receipt verified: ${state.receiptId}. Est. ~$${net.toFixed(2)} net (varies by region) attributed to ${els.modalShelter.textContent}. Exporting high-res pack now.`;
+    els.receiptBox.textContent = `Simulated receipt verified: ${state.receiptId}. Est. ~$${(netCents / 100).toFixed(2)} net (varies by region) attributed to ${els.modalShelter.textContent}. Exporting high-res pack now.`;
     recomputeAll(false);
     downloadCard("supporter-pack");
   });
+
+  if (els.petLocation) {
+    els.petLocation.addEventListener("input", () => {
+      savePrefs();
+      recomputeAll(false);
+    });
+  }
+  if (els.btnMobileJump) {
+    els.btnMobileJump.addEventListener("click", () => {
+      const cardRect = els.studioCardPanel ? els.studioCardPanel.getBoundingClientRect() : null;
+      const onCard = cardRect && cardRect.top < window.innerHeight * 0.5 && cardRect.bottom > 160;
+      const target = onCard ? els.studioSection : els.studioCardPanel;
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    window.addEventListener("scroll", () => {
+      const cardRect = els.studioCardPanel ? els.studioCardPanel.getBoundingClientRect() : null;
+      const onCard = cardRect && cardRect.top < window.innerHeight * 0.5 && cardRect.bottom > 160;
+      els.btnMobileJump.textContent = onCard ? "Back to Form ↑" : "Preview Card ↓";
+    }, { passive: true });
+  }
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => e.preventDefault());
+  window.addEventListener("pagehide", revokeAllObjectUrls);
 
   document.querySelectorAll("[data-archtab]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1076,6 +1303,7 @@
   const saved = loadPrefs();
   if (saved) {
     if (saved.shelterName && els.shelterName) els.shelterName.value = saved.shelterName;
+    if (saved.petLocation && els.petLocation) els.petLocation.value = saved.petLocation;
     if (saved.qrUrl && els.qrUrl) els.qrUrl.value = saved.qrUrl;
     if (saved.lang && ["en", "bm", "zh", "ta"].includes(saved.lang)) {
       state.lang = saved.lang;
