@@ -225,6 +225,44 @@
     return tips;
   }
 
+  function computePhotoQualityScore(flagResults, telemetry) {
+    // Combines ONNX 12-flag composition probabilities (0.8536 AUC) with real exposure/sharpness telemetry
+    const p = (k, def = 0) => (flagResults[k] ? flagResults[k].prob : def);
+    let score = 58;
+    // Composition positives
+    score += 12 * p("Eyes", 0.5);
+    score += 10 * p("Face", 0.5);
+    score += 8 * p("Near", 0.5);
+    score += 6 * p("Subject Focus", 0);
+    // Composition penalties
+    score -= 28 * p("Blur", 0);
+    score -= 24 * p("Occlusion", 0);
+    score -= 22 * p("Collage", 0);
+    score -= 18 * p("Info", 0);
+    score -= 14 * p("Group", 0);
+    score -= 10 * p("Human", 0);
+
+    // Real canvas lighting & sharpness check
+    const meanLum = Number(telemetry?.mean ?? 128);
+    const avgLap = Number(telemetry?.avgLap ?? 16);
+    const std = Number(telemetry?.std ?? 50);
+    if (meanLum < 75) score -= Math.min(20, (75 - meanLum) * 0.45);
+    else if (meanLum < 95) score -= (95 - meanLum) * 0.25;
+    else if (meanLum > 215) score -= Math.min(14, (meanLum - 215) * 0.35);
+    if (avgLap < 9) score -= Math.min(22, (9 - avgLap) * 3.0);
+    else if (avgLap >= 18) score += 4;
+    if (std < 30) score -= Math.min(12, (30 - std) * 0.5);
+
+    const photoQuality = Math.round(Math.min(98, Math.max(12, score)));
+    const qualityVerdict =
+      photoQuality >= 80
+        ? "Great cover shot"
+        : photoQuality >= 60
+        ? "Usable, minor tweaks"
+        : "Retake or pick backup";
+    return { photoQuality, qualityVerdict };
+  }
+
   async function analyzeImage(imgEl) {
     if (state.ortSession && state.heads && global.ort) {
       try {
@@ -260,10 +298,15 @@
         });
 
         const canvasInfo = analyzeImageCanvas(imgEl);
+        const { photoQuality, qualityVerdict } = computePhotoQualityScore(flagResults, canvasInfo.telemetry);
         const percentile = computeReferencePercentile(rawScore);
+        const rankScore = Number((0.65 * photoQuality + 0.35 * rawScore).toFixed(2));
         return {
           source: "onnx",
           appeal,
+          photoQuality,
+          qualityVerdict,
+          rankScore,
           percentile,
           rawScore: Number(rawScore.toFixed(2)),
           telemetry: canvasInfo.telemetry,
@@ -276,6 +319,9 @@
     }
     const fallback = analyzeImageCanvas(imgEl);
     fallback.source = "canvas_fallback";
+    fallback.photoQuality = fallback.appeal;
+    fallback.qualityVerdict = fallback.appeal >= 75 ? "Good preview shot" : "Check lighting & focus";
+    fallback.rankScore = fallback.appeal;
     fallback.percentile = computeReferencePercentile(fallback.appeal);
     return fallback;
   }

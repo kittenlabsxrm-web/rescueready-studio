@@ -14,9 +14,14 @@
         <div class="logo-mark" aria-hidden="true">🐾</div>
         <div>
           <div class="brand-name">RescueReady Studio</div>
-          <div class="brand-sub">PetFinder.my AI Fur Good · Budget Deployment Prototype</div>
+          <div class="brand-sub">Free On-Device Pet Photo Coach &amp; Adoption Card Studio</div>
         </div>
       </div>
+      <nav class="topnav" aria-label="Page sections">
+        <a href="#studio">Studio</a>
+        <a href="#fundraising">Fundraising &amp; Cost</a>
+        <a href="#architecture">Benchmarks &amp; AI</a>
+      </nav>
       <div class="trust-pills">
         <span class="pill pill-green">● $0 Server Inference</span>
         <span class="pill pill-navy">100% Browser-Local</span>
@@ -52,7 +57,7 @@
       </div>
     </section>
 
-    <section class="workspace-grid">
+    <section class="workspace-grid" id="studio">
       <!-- Left: Analyzer & Inputs -->
       <div class="panel">
         <div class="panel-head">
@@ -77,22 +82,28 @@
 
         <div class="sample-row">
           <span>Quick test:</span>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnSampleDog">Load Sample Dog Card</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnSampleCat">Load Sample Senior Cat</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSampleDog">Load Sample Dog</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSampleCat">Load Sample Cat</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSampleBatch">Try 4-Photo Batch Demo</button>
         </div>
 
         <div class="scores-strip scores-top">
           <div class="score-box">
-            <div class="score-k">Cover Photo Score</div>
+            <div class="score-k">Photo Quality Score <span class="quality-pill" id="qualityVerdictBadge">Analyzing...</span></div>
             <div class="score-v"><span id="appealScore">--</span><small>/100</small></div>
             <div class="meter"><div id="appealBar" class="meter-fill"></div></div>
-            <div class="score-sub" id="appealPercentile">Comparing against 9,912 rescue photos (avg: 38; triage proxy only)</div>
+            <div class="score-sub" id="appealPercentile">ONNX composition + exposure check (0 bytes uploaded)</div>
           </div>
           <div class="score-box">
             <div class="score-k">Adoption Priority</div>
             <div class="score-v score-text" id="riskTier">Upload photo</div>
             <div class="score-note" id="riskNote">Local AI wait-risk model ready</div>
           </div>
+        </div>
+
+        <div class="checklist-wrap checklist-top">
+          <h3>Photo &amp; Composition Check</h3>
+          <ul id="tipsList" class="tips-list"></ul>
         </div>
 
         <div class="form-grid">
@@ -132,12 +143,13 @@
             <input id="photoAmt" type="number" min="1" max="20" value="2" />
           </label>
           <label class="field">
-            <span>Beneficiary Shelter (Demo)</span>
-            <select id="shelterSelect">
-              <option value="demo-selangor">Example Shelter A (Demo, Unaffiliated)</option>
-              <option value="demo-kl">Community Rescue KL (Demo, Unaffiliated)</option>
-              <option value="local-foster">Independent Foster Cohort #04 (Demo)</option>
-            </select>
+            <span>Shelter / Rescue Name (editable, auto-saved)</span>
+            <input id="shelterName" type="text" list="shelterPresets" value="Example Shelter A" maxlength="48" placeholder="Your shelter or foster group" />
+            <datalist id="shelterPresets">
+              <option value="Example Shelter A"></option>
+              <option value="Community Rescue KL"></option>
+              <option value="Independent Foster Cohort #04"></option>
+            </datalist>
           </label>
           <label class="field field-full">
             <span>Short Bio / Rescue Note</span>
@@ -162,15 +174,10 @@
             <span class="field-hint">Paste your PetFinder.my listing, WhatsApp link, or official shelter donation page.</span>
           </label>
         </div>
-
-        <div class="checklist-wrap">
-          <h3>Actionable Photo & Composition Tips</h3>
-          <ul id="tipsList" class="tips-list"></ul>
-        </div>
       </div>
 
       <!-- Right: Live Canvas Card Studio -->
-      <div class="panel">
+      <div class="panel panel-sticky">
         <div class="panel-head">
           <h2>2. Adoption Card Studio</h2>
           <div class="studio-controls">
@@ -203,12 +210,20 @@
               Auto-enhance light
             </label>
           </div>
-          <div class="framing-presets" id="framingPresets" role="group" aria-label="Quick framing presets">
-            <span class="ctrl-lbl">Quick frame:</span>
-            <button type="button" class="chip-btn active" data-focal="auto">Auto</button>
-            <button type="button" class="chip-btn" data-focal="15">Top (Ears)</button>
-            <button type="button" class="chip-btn" data-focal="50">Center</button>
-            <button type="button" class="chip-btn" data-focal="80">Low (Snout)</button>
+          <div class="framing-row">
+            <div class="framing-presets" id="framingPresets" role="group" aria-label="Quick framing presets">
+              <span class="ctrl-lbl">Quick frame:</span>
+              <button type="button" class="chip-btn active" data-focal="auto">Auto</button>
+              <button type="button" class="chip-btn" data-focal="15">Top (Ears)</button>
+              <button type="button" class="chip-btn" data-focal="50">Center</button>
+              <button type="button" class="chip-btn" data-focal="80">Low (Snout)</button>
+            </div>
+            <div class="theme-swatches" role="group" aria-label="Card color theme">
+              <span class="ctrl-lbl">Theme:</span>
+              <button type="button" class="swatch-btn swatch-teal active" data-theme="teal" title="Forest Teal" aria-label="Forest Teal theme"></button>
+              <button type="button" class="swatch-btn swatch-terracotta" data-theme="terracotta" title="Warm Terracotta" aria-label="Warm Terracotta theme"></button>
+              <button type="button" class="swatch-btn swatch-slate" data-theme="slate" title="Sky Slate" aria-label="Sky Slate theme"></button>
+            </div>
           </div>
           <div class="sliders-hint" id="cropTip" hidden></div>
           <div class="framing-sliders" id="framingSliders">
@@ -230,7 +245,7 @@
             <button type="button" class="btn btn-ghost" id="btnCopyCaption">Copy WhatsApp / IG Caption</button>
             <button type="button" class="btn btn-ghost" id="btnExportZip">Export Kit (ZIP)</button>
           </div>
-          <button type="button" class="btn btn-amber" id="btnOpenCheckout">Support Demo Shelter Pack (Simulated)</button>
+          <button type="button" class="btn btn-sandbox" id="btnOpenCheckout">Preview Supporter Pack Flow (Sandbox Demo)</button>
         </div>
         <p class="micro-note">
           Core analysis, batch ranking, and QR adoption cards stay free forever. Optional Pay-What-You-Want packs simulate shelter-direct attribution (exact net payout varies by local payment processor and currency fees).
@@ -239,7 +254,7 @@
     </section>
 
     <!-- Fundraising & Anti-Abuse Section -->
-    <section class="panel section-gap">
+    <section class="panel section-gap" id="fundraising">
       <div class="panel-head">
         <h2>3. Honest Digital Fundraising & Anti-Abuse Design</h2>
         <div class="tab-row">
@@ -287,7 +302,7 @@
     </section>
 
     <!-- Live Operating Cost Calculator -->
-    <section class="panel section-gap">
+    <section class="panel section-gap" id="calculator">
       <div class="panel-head">
         <h2>4. Operating Cost & Margin Calculator</h2>
         <span class="pill pill-green">Budget Deployment Target</span>

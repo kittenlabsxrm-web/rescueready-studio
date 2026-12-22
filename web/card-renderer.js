@@ -8,10 +8,109 @@
 (function (global) {
   const FONT_STACK = "'Segoe UI', 'Nirmala UI', 'Noto Sans Tamil', 'Tamil Sangam MN', Arial, sans-serif";
 
+  const THEMES = {
+    teal: {
+      bg1: "#132A2E",
+      bg2: "#1D444A",
+      glow: "rgba(5, 150, 105, 0.18)",
+      accentText: "#34D399",
+      accentSolid: "#059669",
+      pillText: "#ECFDF5",
+      frameBg: "#183338",
+      ink: "#132A2E",
+      chipText: "#17363C",
+    },
+    terracotta: {
+      bg1: "#3B1F1B",
+      bg2: "#5A2E25",
+      glow: "rgba(217, 119, 6, 0.22)",
+      accentText: "#FDBA74",
+      accentSolid: "#D97706",
+      pillText: "#FFF7ED",
+      frameBg: "#2E1916",
+      ink: "#3B1F1B",
+      chipText: "#5A2E25",
+    },
+    slate: {
+      bg1: "#1E293B",
+      bg2: "#334155",
+      glow: "rgba(56, 189, 248, 0.18)",
+      accentText: "#38BDF8",
+      accentSolid: "#0284C7",
+      pillText: "#F0F9FF",
+      frameBg: "#172030",
+      ink: "#1E293B",
+      chipText: "#1E3A5F",
+    },
+  };
+
+  const enhanceCache = new WeakMap();
+
+  function enhanceImageOffscreen(imgEl) {
+    if (!imgEl) return imgEl;
+    if (enhanceCache.has(imgEl)) return enhanceCache.get(imgEl);
+    try {
+      const iw = imgEl.naturalWidth || imgEl.width || 1;
+      const ih = imgEl.naturalHeight || imgEl.height || 1;
+      // Compute average luminance on a fast 64x64 pass
+      const probe = document.createElement("canvas");
+      probe.width = 64;
+      probe.height = 64;
+      const pctx = probe.getContext("2d", { willReadFrequently: true });
+      pctx.drawImage(imgEl, 0, 0, 64, 64);
+      const pdata = pctx.getImageData(0, 0, 64, 64).data;
+      let lumSum = 0;
+      const pCount = 64 * 64;
+      for (let i = 0; i < pdata.length; i += 4) {
+        lumSum += 0.299 * pdata[i] + 0.587 * pdata[i + 1] + 0.114 * pdata[i + 2];
+      }
+      const meanLum = lumSum / pCount;
+
+      // Adaptive gamma/exposure lift (strong boost for dim shelter photos, gentle polish for bright ones)
+      const gamma = meanLum < 120 ? Math.max(0.62, Math.log(138 / 255) / Math.log(Math.max(12, meanLum) / 255)) : 0.94;
+      const contrast = meanLum < 110 ? 1.12 : 1.07;
+      const sat = 1.08;
+
+      const maxDim = 1080;
+      const scale = Math.min(1, maxDim / Math.max(iw, ih));
+      const ow = Math.max(1, Math.round(iw * scale));
+      const oh = Math.max(1, Math.round(ih * scale));
+      const out = document.createElement("canvas");
+      out.width = ow;
+      out.height = oh;
+      const ctx = out.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(imgEl, 0, 0, ow, oh);
+      const imgData = ctx.getImageData(0, 0, ow, oh);
+      const d = imgData.data;
+
+      // Precompute 256-entry LUT for gamma + contrast
+      const lut = new Uint8ClampedArray(256);
+      for (let v = 0; v < 256; v++) {
+        const gVal = Math.pow(v / 255, gamma) * 255;
+        lut[v] = Math.max(0, Math.min(255, Math.round((gVal - 128) * contrast + 128)));
+      }
+
+      for (let i = 0; i < d.length; i += 4) {
+        const r = lut[d[i]];
+        const g = lut[d[i + 1]];
+        const b = lut[d[i + 2]];
+        const l = 0.299 * r + 0.587 * g + 0.114 * b;
+        d[i] = Math.max(0, Math.min(255, Math.round(l + (r - l) * sat)));
+        d[i + 1] = Math.max(0, Math.min(255, Math.round(l + (g - l) * sat)));
+        d[i + 2] = Math.max(0, Math.min(255, Math.round(l + (b - l) * sat)));
+      }
+      ctx.putImageData(imgData, 0, 0);
+      enhanceCache.set(imgEl, out);
+      return out;
+    } catch (_) {
+      return imgEl;
+    }
+  }
+
   const I18N = {
     en: {
       header: "ADOPT · DIGITAL RESCUE CARD",
-      appeal: (s) => `Appeal ${s}/100`,
+      statusPill: (fee) => (fee > 0 ? `FEE MYR ${fee}` : "FREE TO ADOPT"),
       priorityHigh: "★ Priority Rescue Match",
       priorityStd: "✓ Ready for Adoption",
       waiting: (d) => `Waiting ${d} day${d === 1 ? "" : "s"}`,
@@ -32,7 +131,7 @@
     },
     bm: {
       header: "AMBIL ANGKAT · KAD PENYELAMAT",
-      appeal: (s) => `Skor ${s}/100`,
+      statusPill: (fee) => (fee > 0 ? `YURAN MYR ${fee}` : "AMBIL ANGKAT PERCUMA"),
       priorityHigh: "★ Keutamaan Tinggi",
       priorityStd: "✓ Sedia Diambil Angkat",
       waiting: (d) => `Menunggu ${d} hari`,
@@ -53,7 +152,7 @@
     },
     zh: {
       header: "领养 · 数字救助卡片",
-      appeal: (s) => `评分 ${s}/100`,
+      statusPill: (fee) => (fee > 0 ? `领养费 MYR ${fee}` : "免费领养"),
       priorityHigh: "★ 优先关注待领养",
       priorityStd: "✓ 随时可领养",
       waiting: (d) => `已等待 ${d} 天`,
@@ -74,7 +173,7 @@
     },
     ta: {
       header: "தத்தெடுப்பு · மீட்பு அட்டை",
-      appeal: (s) => `மதிப்பு ${s}/100`,
+      statusPill: (fee) => (fee > 0 ? `கட்டணம் MYR ${fee}` : "இலவச தத்தெடுப்பு"),
       priorityHigh: "★ அவசர தத்தெடுப்பு",
       priorityStd: "✓ தத்தெடுக்க தயார்",
       waiting: (d) => `${d} நாட்கள் காத்திருப்பு`,
@@ -212,6 +311,7 @@
   function drawAdoptionCard(canvas, opts) {
     const lang = I18N[opts.lang] ? opts.lang : "en";
     const t = I18N[lang];
+    const theme = THEMES[opts.theme] || THEMES.teal;
     const isStory = opts.format === "story";
     const W = 1080;
     const H = isStory ? 1920 : 1080;
@@ -221,13 +321,13 @@
 
     // Background gradient
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#132A2E");
-    bg.addColorStop(1, "#1D444A");
+    bg.addColorStop(0, theme.bg1);
+    bg.addColorStop(1, theme.bg2);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
     // Subtle decorative accent glow
-    ctx.fillStyle = "rgba(5, 150, 105, 0.18)";
+    ctx.fillStyle = theme.glow;
     ctx.beginPath();
     ctx.arc(W - 90, 120, 260, 0, Math.PI * 2);
     ctx.fill();
@@ -235,21 +335,21 @@
     const isTa = lang === "ta";
 
     // Top bar
-    ctx.fillStyle = "#34D399";
+    ctx.fillStyle = theme.accentText;
     ctx.font = `800 ${isStory ? (isTa ? 24 : 30) : (isTa ? 22 : 26)}px ${FONT_STACK}`;
     ctx.fillText(t.header, 64, isStory ? 80 : 74);
 
-    const appealText = t.appeal(opts.appealScore || "--");
-    ctx.font = `700 ${isStory ? (isTa ? 20 : 24) : (isTa ? 19 : 22)}px ${FONT_STACK}`;
-    const appealH = isStory ? 54 : 48;
-    const appealY = isStory ? 42 : 40;
-    const appealW = Math.max(isStory ? 206 : 186, Math.ceil(ctx.measureText(appealText).width) + (isStory ? 48 : 42));
+    const statusText = t.statusPill(Number(opts.fee) || 0);
+    ctx.font = `800 ${isStory ? (isTa ? 19 : 22) : (isTa ? 17 : 20)}px ${FONT_STACK}`;
+    const pillH = isStory ? 52 : 46;
+    const pillY = isStory ? 44 : 42;
+    const statusW = Math.max(isStory ? 198 : 178, Math.ceil(ctx.measureText(statusText).width) + (isStory ? 44 : 38));
     ctx.fillStyle = "rgba(255,255,255,0.16)";
-    roundRect(ctx, W - 64 - appealW, appealY, appealW, appealH, appealH / 2);
+    roundRect(ctx, W - 64 - statusW, pillY, statusW, pillH, pillH / 2);
     ctx.fill();
-    ctx.fillStyle = "#ECFDF5";
+    ctx.fillStyle = theme.pillText;
     ctx.textAlign = "center";
-    ctx.fillText(appealText, W - 64 - appealW / 2, isStory ? 77 : 72);
+    ctx.fillText(statusText, W - 64 - statusW / 2, isStory ? 78 : 73);
     ctx.textAlign = "left";
 
     // Photo frame
@@ -260,17 +360,17 @@
 
     ctx.save();
     roundRect(ctx, px, py, pw, ph, 28);
-    ctx.fillStyle = "#183338";
+    ctx.fillStyle = theme.frameBg;
     ctx.fill();
     ctx.clip();
 
     if (opts.imageEl) {
-      const iw = opts.imageEl.naturalWidth || opts.imageEl.width;
-      const ih = opts.imageEl.naturalHeight || opts.imageEl.height;
+      const renderSrc = opts.enhance ? enhanceImageOffscreen(opts.imageEl) : opts.imageEl;
+      const iw = renderSrc.naturalWidth || renderSrc.width;
+      const ih = renderSrc.naturalHeight || renderSrc.height;
       const cropMode = opts.cropMode === "fit" ? "fit" : "fill";
       const zoom = Math.min(1.8, Math.max(1.0, Number(opts.zoom) || 1.0));
       const focalY = Math.min(1.0, Math.max(0.0, opts.focalY !== undefined ? Number(opts.focalY) : 0.2));
-      const enhanceFilter = opts.enhance ? "brightness(1.08) contrast(1.08) saturate(1.06)" : "none";
 
       if (cropMode === "fit") {
         // Blurred tinted backdrop + 100% uncropped pet photo centered cleanly
@@ -280,9 +380,9 @@
         try {
           ctx.filter = "blur(18px) brightness(0.68) saturate(0.9)";
         } catch (_) {}
-        ctx.drawImage(opts.imageEl, px + (pw - bw) / 2, py + (ph - bh) / 2, bw, bh);
+        ctx.drawImage(renderSrc, px + (pw - bw) / 2, py + (ph - bh) / 2, bw, bh);
         try {
-          ctx.filter = enhanceFilter;
+          ctx.filter = "none";
         } catch (_) {}
         const fitScale = Math.min(pw / iw, ph / ih);
         const dw = iw * fitScale;
@@ -293,14 +393,11 @@
         ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
         ctx.shadowBlur = 24;
         ctx.shadowOffsetY = 6;
-        ctx.drawImage(opts.imageEl, fx, fy, dw, dh);
+        ctx.drawImage(renderSrc, fx, fy, dw, dh);
         ctx.restore();
         ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
         ctx.lineWidth = 2;
         ctx.strokeRect(fx, fy, dw, dh);
-        try {
-          ctx.filter = "none";
-        } catch (_) {}
       } else {
         // Smart top-biased fill so pet heads & ears are never cropped off
         const scale = Math.max(pw / iw, ph / ih) * zoom;
@@ -309,13 +406,7 @@
         const dx = px + (pw - dw) / 2;
         const maxOffsetY = ph - dh; // negative or 0
         const dy = py + maxOffsetY * focalY;
-        try {
-          ctx.filter = enhanceFilter;
-        } catch (_) {}
-        ctx.drawImage(opts.imageEl, dx, dy, dw, dh);
-        try {
-          ctx.filter = "none";
-        } catch (_) {}
+        ctx.drawImage(renderSrc, dx, dy, dw, dh);
       }
     } else {
       ctx.fillStyle = "#E5E0D8";
@@ -337,7 +428,7 @@
       const badgeText = isHigh ? t.priorityHigh : t.priorityStd;
       ctx.font = `800 ${isStory ? (isTa ? 20 : 24) : (isTa ? 17 : 20)}px ${FONT_STACK}`;
       const pillW = Math.ceil(ctx.measureText(badgeText).width) + (isStory ? 48 : 42);
-      ctx.fillStyle = isHigh ? "#D97706" : "#059669";
+      ctx.fillStyle = isHigh ? "#D97706" : theme.accentSolid;
       roundRect(ctx, px + badgePad, py + badgePad, pillW, badgeH, badgeH / 2);
       ctx.fill();
       ctx.fillStyle = "#FFFFFF";
@@ -380,13 +471,13 @@
       const fullW = W - 208; // 872px
 
       // Pet Name
-      ctx.fillStyle = "#132A2E";
+      ctx.fillStyle = theme.ink;
       ctx.font = `800 76px ${FONT_STACK}`;
       const nameLines = wrapText(ctx, opts.petName || "Sweet Pet", fullW, 1);
       ctx.fillText(nameLines[0] || "Sweet Pet", 104, cy + 88);
 
       // Meta line
-      ctx.fillStyle = "#059669";
+      ctx.fillStyle = theme.accentSolid;
       ctx.font = `700 ${isTa ? 25 : 31}px ${FONT_STACK}`;
       const metaLines = wrapText(ctx, meta, fullW, 1);
       ctx.fillText(metaLines[0] || meta, 104, cy + 138);
@@ -451,7 +542,7 @@
       const ctaLines = wrapText(ctx, t.scanCta, ctaMaxW, 1);
       ctx.fillText(ctaLines[0] || t.scanCta, 124, ctaY + 58);
 
-      ctx.fillStyle = "#059669";
+      ctx.fillStyle = theme.accentSolid;
       ctx.font = `700 ${isTa ? 21 : 25}px ${FONT_STACK}`;
       const benText = `${t.beneficiary}: ${localizedShelter}`;
       const benLines = wrapText(ctx, benText, ctaMaxW, 1);
@@ -471,30 +562,53 @@
       const textMaxW = qrX - 104 - 28;
 
       // Pet Name & Stats
-      ctx.fillStyle = "#132A2E";
+      ctx.fillStyle = theme.ink;
       ctx.font = `800 54px ${FONT_STACK}`;
       ctx.fillText(opts.petName || "Sweet Pet", 104, cy + 68);
 
-      ctx.fillStyle = "#059669";
+      ctx.fillStyle = theme.accentSolid;
       ctx.font = `700 ${isTa ? 19 : 23}px ${FONT_STACK}`;
       const metaLines = wrapText(ctx, meta, textMaxW, 1);
       ctx.fillText(metaLines[0] || meta, 104, cy + 106);
 
-      // Keyword chips below meta (cleanly below photo, never covering face)
+      // Keyword chips below meta: auto-fit font/padding so all 4 chips fit cleanly on one row
       let bioStartY = cy + 150;
       if (keywords.length > 0) {
+        const chipPlans = isTa
+          ? [
+              { font: 16, padX: 20, gap: 8 },
+              { font: 14, padX: 16, gap: 6 },
+              { font: 13, padX: 12, gap: 6 },
+            ]
+          : [
+              { font: 18, padX: 26, gap: 10 },
+              { font: 16, padX: 20, gap: 8 },
+              { font: 15, padX: 16, gap: 6 },
+              { font: 13, padX: 14, gap: 6 },
+            ];
+        let chosen = chipPlans[chipPlans.length - 1];
+        for (const plan of chipPlans) {
+          ctx.font = `700 ${plan.font}px ${FONT_STACK}`;
+          const totalW =
+            keywords.reduce((acc, kw) => acc + Math.ceil(ctx.measureText(kw).width) + plan.padX, 0) +
+            Math.max(0, keywords.length - 1) * plan.gap;
+          if (totalW <= textMaxW) {
+            chosen = plan;
+            break;
+          }
+        }
         let kx = 104;
         const ky = cy + 124;
-        ctx.font = `700 ${isTa ? 16 : 18}px ${FONT_STACK}`;
+        ctx.font = `700 ${chosen.font}px ${FONT_STACK}`;
         for (const kw of keywords) {
-          const kwW = Math.ceil(ctx.measureText(kw).width) + (isTa ? 22 : 28);
+          const kwW = Math.ceil(ctx.measureText(kw).width) + chosen.padX;
           if (kx + kwW > 104 + textMaxW) break;
           ctx.fillStyle = "#EDF2F3";
           roundRect(ctx, kx, ky, kwW, 34, 17);
           ctx.fill();
-          ctx.fillStyle = "#17363C";
-          ctx.fillText(kw, kx + (isTa ? 11 : 14), ky + 23);
-          kx += kwW + 10;
+          ctx.fillStyle = theme.chipText;
+          ctx.fillText(kw, kx + chosen.padX / 2, ky + 23);
+          kx += kwW + chosen.gap;
         }
         bioStartY = cy + 190;
       }
