@@ -507,8 +507,11 @@
         const bx = px + pw - waitW - badgePad;
         const by = py + ph - badgeH - badgePad;
         ctx.fillStyle = "rgba(19, 42, 46, 0.88)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+        ctx.lineWidth = 1.5;
         roundRect(ctx, bx, by, waitW, badgeH, badgeH / 2);
         ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = "#FDE68A";
         ctx.fillText(waitText, bx + (isStory ? 20 : 17), by + (isStory ? 32 : 27));
       }
@@ -599,20 +602,24 @@
         const qrY = ctaY + 13;
         drawQRCodeBlock(ctx, opts.qrUrl, qrX, qrY, qrSize, "", t.qrInvalid);
 
-        // Left-side CTA copy (auto-fit width so it never touches QR)
+        // Left-side CTA copy (allow 2 crisp wrapped lines for long shelter names instead of tiny text)
         const ctaMaxW = qrX - 124 - 28;
         ctx.fillStyle = theme.ink;
         const ctaFit = fitSingleLine(ctx, t.scanCta, ctaMaxW, 800, isTa ? 24 : 29, 17);
-        ctx.fillText(ctaFit.text, 124, ctaY + 58);
+        ctx.fillText(ctaFit.text, 124, ctaY + 50);
 
         ctx.fillStyle = theme.accentSolid;
-        const benFit = fitSingleLine(ctx, `${t.adoptFrom}: ${localizedShelter}`, ctaMaxW, 700, isTa ? 21 : 24, 15);
-        ctx.fillText(benFit.text, 124, ctaY + 106);
+        const benFont = isTa ? 19 : 21;
+        ctx.font = `700 ${benFont}px ${FONT_STACK}`;
+        const benLines = wrapText(ctx, `${t.adoptFrom}: ${localizedShelter}`, ctaMaxW, 2);
+        benLines.forEach((ln, bi) => {
+          ctx.fillText(ln, 124, ctaY + 90 + bi * (benFont + 6));
+        });
 
         ctx.fillStyle = "#D97706";
         const footText = opts.unlocked ? t.packFooter : t.freeFooter;
         ctx.font = `800 ${isTa ? 18 : 20}px ${FONT_STACK}`;
-        ctx.fillText(footText, 124, ctaY + 150);
+        ctx.fillText(footText, 124, ctaY + 158);
       } else {
         // Compact Square 1:1 layout with strictly reserved QR safe zone
         const qrSize = 164;

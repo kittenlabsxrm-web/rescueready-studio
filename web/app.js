@@ -142,6 +142,7 @@
     daysWaiting: document.getElementById("daysWaiting"),
     petVaccinated: document.getElementById("petVaccinated"),
     petBio: document.getElementById("petBio"),
+    bioCharCount: document.getElementById("bioCharCount"),
     bioLangHint: document.getElementById("bioLangHint"),
     petKeywords: document.getElementById("petKeywords"),
     petLocation: document.getElementById("petLocation"),
@@ -827,6 +828,13 @@
     syncQuickChipsActive();
     updateBioLangHint();
     updateQrUrlHint();
+    if (els.bioCharCount) {
+      els.bioCharCount.textContent = `${els.petBio.value.length} / 260`;
+    }
+    if (els.cardCanvas) {
+      const cardPet = els.petName.value.trim() || "Sweet Pet";
+      els.cardCanvas.setAttribute("aria-label", `Adoption card preview for ${cardPet}`);
+    }
     window.RescueReadyCard.drawAdoptionCard(els.cardCanvas, {
       format: state.format,
       lang: state.lang,
@@ -1258,18 +1266,32 @@
       recomputeAll(false);
     });
   }
+  if (els.dropzone) {
+    els.dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        els.photoInput.click();
+      }
+    });
+  }
   if (els.btnMobileJump) {
+    const syncMobileJump = () => {
+      const studioRect = els.studioSection ? els.studioSection.getBoundingClientRect() : null;
+      const inStudio = studioRect && studioRect.bottom > 180 && studioRect.top < window.innerHeight * 0.9;
+      els.btnMobileJump.hidden = !inStudio;
+      if (!inStudio) return;
+      const cardRect = els.studioCardPanel ? els.studioCardPanel.getBoundingClientRect() : null;
+      const onCard = cardRect && cardRect.top < window.innerHeight * 0.5 && cardRect.bottom > 160;
+      els.btnMobileJump.textContent = onCard ? "Back to Form ↑" : "Preview Card ↓";
+    };
     els.btnMobileJump.addEventListener("click", () => {
       const cardRect = els.studioCardPanel ? els.studioCardPanel.getBoundingClientRect() : null;
       const onCard = cardRect && cardRect.top < window.innerHeight * 0.5 && cardRect.bottom > 160;
       const target = onCard ? els.studioSection : els.studioCardPanel;
       if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    window.addEventListener("scroll", () => {
-      const cardRect = els.studioCardPanel ? els.studioCardPanel.getBoundingClientRect() : null;
-      const onCard = cardRect && cardRect.top < window.innerHeight * 0.5 && cardRect.bottom > 160;
-      els.btnMobileJump.textContent = onCard ? "Back to Form ↑" : "Preview Card ↓";
-    }, { passive: true });
+    window.addEventListener("scroll", syncMobileJump, { passive: true });
+    syncMobileJump();
   }
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", (e) => e.preventDefault());
@@ -1338,5 +1360,8 @@
     updateCostCalc();
     updatePwywModal();
     loadImageFromSrc("./samples/sample-cat.jpg", makeSvgSampleDataUrl("cat"));
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => recomputeAll(false)).catch(() => {});
+    }
   });
 })();

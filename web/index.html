@@ -3,8 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RescueReady Studio | Zero-Cost Pet Photo Coach & Adoption Cards</title>
+  <title>RescueReady Studio | Free On-Device Pet Photo Coach &amp; Adoption Cards</title>
   <meta name="description" content="Privacy-first, browser-local ONNX pet photo coach and adoption card studio built for PetFinder.my AI Fur Good. $0 server inference per 1,000 users." />
+  <meta name="theme-color" content="#132a2e" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23132a2e'/%3E%3Ccircle cx='21' cy='25' r='6' fill='%2334d399'/%3E%3Ccircle cx='32' cy='18' r='6' fill='%2334d399'/%3E%3Ccircle cx='43' cy='25' r='6' fill='%2334d399'/%3E%3Cpath d='M18 42c0-7 6-12 14-12s14 5 14 12c0 5-5 8-14 8s-14-3-14-8z' fill='%2334d399'/%3E%3C/svg%3E" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://rescueready.kittenlabs.dev/" />
+  <meta property="og:title" content="RescueReady Studio | Free On-Device Pet Photo Coach &amp; Adoption Cards" />
+  <meta property="og:description" content="Rank shelter pet photos privately in your browser and export QR-ready adoption cards and captions in EN, BM, ZH, and TA at $0 server inference cost." />
+  <meta property="og:image" content="https://rescueready.kittenlabs.dev/assets/engineering-flow.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -68,7 +76,7 @@
           </div>
         </div>
 
-        <label class="dropzone" id="dropzone" for="photoInput">
+        <label class="dropzone" id="dropzone" for="photoInput" tabindex="0">
           <input id="photoInput" type="file" accept="image/*" multiple hidden />
           <div id="dropPrompt">
             <div class="drop-icon">📷</div>
@@ -87,11 +95,11 @@
           <span>Quick test:</span>
           <button type="button" class="btn btn-ghost btn-sm" id="btnSampleDog">Load Sample Dog</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnSampleCat">Load Sample Cat</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnSampleBatch">Try 4-Photo Batch Demo</button>
+          <button type="button" class="btn btn-batch-demo btn-sm" id="btnSampleBatch">Try 4-Photo Batch Demo</button>
         </div>
 
         <div class="scores-strip scores-top">
-          <div class="score-box">
+          <div class="score-box" aria-live="polite">
             <div class="score-k">Photo Quality Score <span class="quality-pill" id="qualityVerdictBadge">Analyzing...</span></div>
             <div class="score-v"><span id="appealScore">--</span><small>/100</small></div>
             <div class="meter"><div id="appealBar" class="meter-fill"></div></div>
@@ -159,7 +167,10 @@
             </datalist>
           </label>
           <label class="field field-full">
-            <span>Short Bio / Rescue Note</span>
+            <span class="field-label-row">
+              <span>Short Bio / Rescue Note</span>
+              <span class="char-count" id="bioCharCount">0 / 260</span>
+            </span>
             <textarea id="petBio" rows="2" maxlength="260">Gentle litter-trained tabby looking for a calm indoor home.</textarea>
             <span class="field-hint field-warn" id="bioLangHint" hidden></span>
           </label>
@@ -205,7 +216,7 @@
         </div>
 
         <div class="canvas-stage">
-          <canvas id="cardCanvas" width="1080" height="1080"></canvas>
+          <canvas id="cardCanvas" width="1080" height="1080" role="img" aria-label="Adoption card preview"></canvas>
         </div>
 
         <div class="framing-controls">
@@ -221,11 +232,11 @@
           </div>
           <div class="framing-row">
             <div class="framing-presets" id="framingPresets" role="group" aria-label="Quick framing presets">
-              <span class="ctrl-lbl">Quick frame:</span>
-              <button type="button" class="chip-btn active" data-focal="auto">Auto</button>
-              <button type="button" class="chip-btn" data-focal="15">Top (Ears)</button>
-              <button type="button" class="chip-btn" data-focal="50">Center</button>
-              <button type="button" class="chip-btn" data-focal="80">Low (Snout)</button>
+              <span class="ctrl-lbl">Frame:</span>
+              <button type="button" class="chip-btn active" data-focal="auto" title="Auto smart focus">Auto</button>
+              <button type="button" class="chip-btn" data-focal="15" title="Top (Ears)">Top</button>
+              <button type="button" class="chip-btn" data-focal="50" title="Center">Center</button>
+              <button type="button" class="chip-btn" data-focal="80" title="Low (Snout)">Low</button>
             </div>
             <div class="theme-swatches" role="group" aria-label="Card color theme">
               <span class="ctrl-lbl">Theme:</span>
@@ -254,7 +265,7 @@
             <button type="button" class="btn btn-ghost" id="btnCopyCaption">Copy WhatsApp / IG Caption</button>
             <button type="button" class="btn btn-ghost" id="btnExportZip">Export Kit (ZIP)</button>
           </div>
-          <button type="button" class="btn btn-sandbox" id="btnOpenCheckout">Preview Supporter Pack Flow (Sandbox Demo)</button>
+          <button type="button" class="btn btn-sandbox" id="btnOpenCheckout">Supporter Pack Demo (Sandbox)</button>
         </div>
         <p class="micro-note">
           Core analysis, batch ranking, and QR adoption cards stay free forever. Optional Pay-What-You-Want packs simulate shelter-direct attribution (exact net payout varies by local payment processor and currency fees).
@@ -414,14 +425,14 @@
       <div class="ledger-row"><span>Illustrative Card Fee (2.9% + $0.30)</span><strong id="modalFee">~$0.39 USD</strong></div>
       <div class="ledger-row ledger-total"><span>Est. Net to Shelter (varies by region)</span><strong id="modalNet">~$2.61 USD</strong></div>
       <button type="button" class="btn btn-primary btn-block" id="btnConfirmSandbox">Complete Simulated Contribution & Download</button>
-      <div id="receiptBox" class="receipt-box" hidden></div>
+      <div id="receiptBox" class="receipt-box" aria-live="polite" hidden></div>
     </div>
   </div>
 
   <button type="button" class="mobile-jump-btn" id="btnMobileJump" aria-label="Jump to Card Preview">Preview Card ↓</button>
 
   <footer class="footer container">
-    <span>RescueReady Studio v3.2 · Built by KittenLabs for Kaggle PetFinder.my AI Fur Good</span>
+    <span>RescueReady Studio · Built by KittenLabs for Kaggle PetFinder.my AI Fur Good</span>
     <span><a href="https://github.com/kittenlabsxrm-web/rescueready-studio" target="_blank" rel="noopener noreferrer">MIT Open Source on GitHub</a> · Zero Live PetFinder.my Scraping</span>
   </footer>
 
