@@ -72,7 +72,10 @@
     btnSampleDog: document.getElementById("btnSampleDog"),
     btnSampleCat: document.getElementById("btnSampleCat"),
     btnDownloadFree: document.getElementById("btnDownloadFree"),
+    btnCopyCaption: document.getElementById("btnCopyCaption"),
+    btnExportZip: document.getElementById("btnExportZip"),
     btnOpenCheckout: document.getElementById("btnOpenCheckout"),
+    runtimeTelemetryLine: document.getElementById("runtimeTelemetryLine"),
     checkoutModal: document.getElementById("checkoutModal"),
     btnCloseModal: document.getElementById("btnCloseModal"),
     modalShelter: document.getElementById("modalShelter"),
@@ -378,6 +381,218 @@
     const meanLbl = ref && ref.target_mean ? Math.round(ref.target_mean) : 38;
     els.appealPercentile.textContent = `Higher than ${state.percentile}% of 9,912 rescue photos (avg: ${meanLbl}; triage proxy only)`;
     renderTips(res.tips);
+    updateTelemetryDisplay();
+  }
+
+  function updateTelemetryDisplay() {
+    if (!els.runtimeTelemetryLine) return;
+    const tel = window.RescueReadyInference.state.telemetry || {};
+    const variant = String(tel.modelVariant || "fp32").toUpperCase();
+    const sizeTxt = tel.modelSizeMb ? `${Number(tel.modelSizeMb).toFixed(2)} MB` : "3.54 MB";
+    if (tel.loadMs != null) {
+      const inferTxt = tel.lastInferMs != null ? `${tel.lastInferMs} ms` : "pending";
+      els.runtimeTelemetryLine.textContent = `Live device telemetry: MobileNetV3-Small ${variant} (${sizeTxt}) | session load ${tel.loadMs} ms | last photo inference ${inferTxt} | 0 bytes uploaded.`;
+      if (window.RescueReadyInference.state.mode === "onnx_ready" && els.engineStatusLbl) {
+        els.engineStatusLbl.textContent = `${variant} ${sizeTxt} | load ${tel.loadMs} ms | infer ${inferTxt}`;
+      }
+    }
+  }
+
+  function getActiveShelterLabel() {
+    return els.shelterSelect.options[els.shelterSelect.selectedIndex].text.replace(/\s*\(.*\)$/, "");
+  }
+
+  function buildSocialCaption(lang) {
+    const name = els.petName.value.trim() || "Sweet Pet";
+    const isDog = els.petType.value === "1";
+    const ageNum = Number(els.petAge.value) || 1;
+    const fee = Number(els.petFee.value) || 0;
+    const days = Number(els.daysWaiting.value) || 0;
+    const vac = els.petVaccinated.value === "1";
+    const bio = els.petBio.value.trim();
+    const kws = parseKeywords();
+    const shelter = getActiveShelterLabel();
+    const url = els.qrUrl.value.trim() || "https://rescueready.kittenlabs.dev/#demo-shelter";
+    const tagStr = kws.map((k) => `#${k.replace(/[^a-zA-Z0-9]+/g, "")}`).filter((t) => t.length > 1).join(" ");
+
+    if (lang === "bm") {
+      const sp = isDog ? "Anjing" : "Kucing";
+      const ageTxt = ageNum >= 12 ? `${(ageNum / 12).toFixed(1)} tahun` : `${ageNum} bulan`;
+      const vacTxt = vac ? "Sudah divaksin" : "Semak status vaksin";
+      const feeTxt = fee > 0 ? `MYR ${fee}` : "Percuma";
+      const waitTxt = days > 0 ? `\nMenunggu rumah baru: ${Math.round(days)} hari` : "";
+      return `Jom ambil angkat ${name}! (${sp}, ${ageTxt})\n${vacTxt} | Yuran: ${feeTxt}${waitTxt}\n\n${bio}\n\nPenerima: ${shelter}\nPautan rasmi / sokongan: ${url}${tagStr ? `\n${tagStr}` : ""}\n#AdoptDontShop #RescueReady`;
+    }
+    if (lang === "zh") {
+      const sp = isDog ? "狗狗" : "猫咪";
+      const ageTxt = ageNum >= 12 ? `${(ageNum / 12).toFixed(1)} 岁` : `${ageNum} 个月`;
+      const vacTxt = vac ? "已接种疫苗" : "需核实疫苗状态";
+      const feeTxt = fee > 0 ? `MYR ${fee}` : "免费领养";
+      const waitTxt = days > 0 ? `\n已在救助站等待：${Math.round(days)} 天` : "";
+      return `领养代替购买 | 认识 ${name}（${sp}，${ageTxt}）\n${vacTxt} | 领养费：${feeTxt}${waitTxt}\n\n${bio}\n\n受助机构：${shelter}\n官方领养/助养链接：${url}${tagStr ? `\n${tagStr}` : ""}\n#领养代替购买 #RescueReady`;
+    }
+    if (lang === "ta") {
+      const sp = isDog ? "நாய்" : "பூனை";
+      const ageTxt = ageNum >= 12 ? `${(ageNum / 12).toFixed(1)} வயது` : `${ageNum} மாதம்`;
+      const vacTxt = vac ? "தடுப்பூசி போடப்பட்டுள்ளது" : "தடுப்பூசி நிலை சரிபார்க்கவும்";
+      const feeTxt = fee > 0 ? `MYR ${fee}` : "இலவசம்";
+      const waitTxt = days > 0 ? `\nகாத்திருப்பு: ${Math.round(days)} நாட்கள்` : "";
+      return `தத்தெடுக்க வாருங்கள்: ${name} (${sp}, ${ageTxt})\n${vacTxt} | கட்டணம்: ${feeTxt}${waitTxt}\n\n${bio}\n\nநிறுவனம்: ${shelter}\nஅதிகாரப்பூர்வ இணைப்பு: ${url}${tagStr ? `\n${tagStr}` : ""}\n#AdoptDontShop #RescueReady`;
+    }
+    const sp = isDog ? "Dog" : "Cat";
+    const ageTxt = ageNum >= 12 ? `${(ageNum / 12).toFixed(1)} yrs` : `${ageNum} mo`;
+    const vacTxt = vac ? "Vaccinated" : "Check vet status";
+    const feeTxt = fee > 0 ? `MYR ${fee}` : "Free";
+    const waitTxt = days > 0 ? `\nWaiting for a home: ${Math.round(days)} day${days === 1 ? "" : "s"}` : "";
+    return `Meet ${name} (${sp}, ${ageTxt})\n${vacTxt} | Adoption fee: ${feeTxt}${waitTxt}\n\n${bio}\n\nShelter: ${shelter}\nOfficial adoption / donation link: ${url}${tagStr ? `\n${tagStr}` : ""}\n#AdoptDontShop #RescueReady`;
+  }
+
+  function csvCell(val) {
+    const s = String(val ?? "").replace(/"/g, '""');
+    return `"${s}"`;
+  }
+
+  function canvasToPngBytes(canvas) {
+    return new Promise((resolve) => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) {
+          resolve(new Uint8Array());
+          return;
+        }
+        resolve(new Uint8Array(await blob.arrayBuffer()));
+      }, "image/png");
+    });
+  }
+
+  async function copyActiveCaption() {
+    const text = buildSocialCaption(state.lang);
+    let copied = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch (_) {}
+    }
+    if (!copied) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        copied = document.execCommand("copy");
+      } catch (_) {}
+      document.body.removeChild(ta);
+    }
+    if (els.btnCopyCaption) {
+      const prev = els.btnCopyCaption.textContent;
+      els.btnCopyCaption.textContent = copied ? "Copied Caption!" : "Copy Ready (check permissions)";
+      setTimeout(() => { els.btnCopyCaption.textContent = prev; }, 2000);
+    }
+  }
+
+  async function exportKitZip() {
+    if (!window.RescueReadyZip || !els.btnExportZip) return;
+    const prevLbl = els.btnExportZip.textContent;
+    els.btnExportZip.disabled = true;
+    els.btnExportZip.textContent = "Building ZIP...";
+    try {
+      const slug = (els.petName.value || "pet").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "pet";
+      const shelterLabel = getActiveShelterLabel();
+      const baseOpts = {
+        lang: state.lang,
+        cropMode: state.cropMode,
+        focalY: state.focalY,
+        zoom: state.zoom,
+        enhance: state.enhance,
+        imageEl: state.imageEl,
+        appealScore: state.appealScore,
+        priorityTier: state.priorityTier,
+        daysWaiting: Number(els.daysWaiting.value) || 0,
+        keywords: parseKeywords(),
+        qrUrl: els.qrUrl.value.trim(),
+        petName: els.petName.value.trim(),
+        petType: els.petType.value,
+        ageMonths: Number(els.petAge.value) || 1,
+        fee: Number(els.petFee.value) || 0,
+        vaccinated: els.petVaccinated.value,
+        bio: els.petBio.value.trim(),
+        shelterLabel,
+        unlocked: state.unlocked,
+      };
+      const off = document.createElement("canvas");
+      const entries = [];
+
+      window.RescueReadyCard.drawAdoptionCard(off, { ...baseOpts, format: "square" });
+      entries.push({ name: `01_${slug}_square_${state.lang}.png`, data: await canvasToPngBytes(off) });
+
+      window.RescueReadyCard.drawAdoptionCard(off, { ...baseOpts, format: "story" });
+      entries.push({ name: `01_${slug}_story_${state.lang}.png`, data: await canvasToPngBytes(off) });
+
+      if (state.batchItems.length > 1) {
+        const extras = state.batchItems.slice(0, 3);
+        for (let i = 0; i < extras.length; i++) {
+          const item = extras[i];
+          if (item.img === state.imageEl) continue;
+          window.RescueReadyCard.drawAdoptionCard(off, {
+            ...baseOpts,
+            format: "square",
+            imageEl: item.img,
+            appealScore: item.result.appeal,
+          });
+          entries.push({ name: `0${i + 1}_${slug}_rank${i + 1}_square.png`, data: await canvasToPngBytes(off) });
+        }
+      }
+
+      const captionsDoc = [
+        "=== ENGLISH (EN) ===",
+        buildSocialCaption("en"),
+        "",
+        "=== BAHASA MELAYU (BM) ===",
+        buildSocialCaption("bm"),
+        "",
+        "=== CHINESE (ZH) ===",
+        buildSocialCaption("zh"),
+        "",
+        "=== TAMIL (TA) ===",
+        buildSocialCaption("ta"),
+        "",
+      ].join("\n");
+      entries.push({ name: "captions_EN_BM_ZH_TA.txt", data: captionsDoc });
+
+      const header = ["pet_name", "species", "age_months", "vaccinated", "fee_myr", "days_waiting", "appeal_score", "priority_tier", "active_lang", "shelter", "official_url", "bio"].join(",");
+      const row = [
+        els.petName.value.trim(),
+        els.petType.value === "1" ? "Dog" : "Cat",
+        Number(els.petAge.value) || 1,
+        els.petVaccinated.value === "1" ? "Yes" : "No/Unsure",
+        Number(els.petFee.value) || 0,
+        Number(els.daysWaiting.value) || 0,
+        state.appealScore,
+        state.priorityTier,
+        state.lang,
+        shelterLabel,
+        els.qrUrl.value.trim(),
+        els.petBio.value.trim(),
+      ].map(csvCell).join(",");
+      entries.push({ name: "manifest.csv", data: `${header}\n${row}\n` });
+
+      const zipBlob = window.RescueReadyZip.buildZipBlob(entries);
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement("a");
+      a.download = `${slug}-rescueready-kit.zip`;
+      a.href = url;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      els.btnExportZip.textContent = "Kit Downloaded!";
+      setTimeout(() => { els.btnExportZip.textContent = prevLbl; }, 2000);
+    } catch (_) {
+      els.btnExportZip.textContent = "ZIP Failed";
+      setTimeout(() => { els.btnExportZip.textContent = prevLbl; }, 2000);
+    } finally {
+      els.btnExportZip.disabled = false;
+    }
   }
 
   function parseKeywords() {
@@ -649,6 +864,8 @@
   });
 
   els.btnDownloadFree.addEventListener("click", () => downloadCard("shelter-free"));
+  if (els.btnCopyCaption) els.btnCopyCaption.addEventListener("click", copyActiveCaption);
+  if (els.btnExportZip) els.btnExportZip.addEventListener("click", exportKitZip);
   els.btnOpenCheckout.addEventListener("click", () => {
     els.modalShelter.textContent = els.shelterSelect.options[els.shelterSelect.selectedIndex].text.replace(/\s*\(.*\)$/, "");
     els.receiptBox.hidden = true;

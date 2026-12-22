@@ -20,6 +20,13 @@
     metrics: null,
     ortSession: null,
     onnxError: null,
+    telemetry: {
+      modelVariant: "fp32",
+      modelFile: "mobilenetv3_embed.onnx",
+      modelSizeMb: 3.54,
+      loadMs: null,
+      lastInferMs: null,
+    },
   };
 
   // Real PetFinder Pawpularity dataset reference distribution (n = 9,912, mean = 38.039, std = 20.592)
@@ -66,10 +73,11 @@
 
   async function tryLoadModels() {
     try {
+      const ASSET_VER = "2.5";
       const [hResp, aResp, mResp] = await Promise.all([
-        fetch("./models/pawpularity_heads.json", { cache: "no-cache" }),
-        fetch("./models/adoption_model.json", { cache: "no-cache" }),
-        fetch("./models/metrics_report.json", { cache: "no-cache" }).catch(() => null),
+        fetch(`./models/pawpularity_heads.json?v=${ASSET_VER}`, { cache: "default" }),
+        fetch(`./models/adoption_model.json?v=${ASSET_VER}`, { cache: "default" }),
+        fetch(`./models/metrics_report.json?v=${ASSET_VER}`, { cache: "default" }).catch(() => null),
       ]);
       if (hResp.ok && aResp.ok) {
         state.heads = await hResp.json();
@@ -81,14 +89,20 @@
         state.mode = "json_heads_loaded";
 
         // Attempt to initialize real browser-local onnxruntime-web session
+        // Uses verified FP32 MobileNetV3-Small (3.54 MB) because naive dynamic QUInt8 failed parity gate (cosine 0.023, Top-1 18%).
         if (global.ort && global.ort.InferenceSession) {
           try {
             global.ort.env.wasm.numThreads = 1;
             global.ort.env.wasm.wasmPaths = ORT_WASM_CDN;
+            const tLoad0 = performance.now();
             state.ortSession = await global.ort.InferenceSession.create(
-              "./models/mobilenetv3_embed.onnx",
+              `./models/mobilenetv3_embed.onnx?v=${ASSET_VER}`,
               { executionProviders: ["wasm"] }
             );
+            state.telemetry.loadMs = Math.round(performance.now() - tLoad0);
+            state.telemetry.modelVariant = "fp32";
+            state.telemetry.modelFile = "mobilenetv3_embed.onnx";
+            state.telemetry.modelSizeMb = 3.54;
             state.mode = "onnx_ready";
             state.onnxError = null;
           } catch (onnxErr) {
@@ -216,7 +230,9 @@
       try {
         const tensorData = preprocessImageToTensorData(imgEl);
         const inputTensor = new global.ort.Tensor("float32", tensorData, [1, 3, 224, 224]);
+        const tInfer0 = performance.now();
         const outputs = await state.ortSession.run({ image: inputTensor });
+        state.telemetry.lastInferMs = Math.round(performance.now() - tInfer0);
         const emb = outputs.embedding.data;
         const mean = state.heads.scaler_mean;
         const scale = state.heads.scaler_scale;

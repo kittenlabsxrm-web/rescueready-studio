@@ -70,6 +70,16 @@ Adding visual features from all `58,311` photos boosted LightGBM **QWK by +0.070
 - Rare composition flags (`Action 1.0%`, `Subject Focus 2.76%`, `Accessory 6.78%`) caused noisy false warnings under flat `0.50` thresholds; we replaced those with base-rate-calibrated thresholds so the app surfaces genuine risks such as `Group`, `Blur`, and `Occlusion`.
 - **Important caveat:** Predicted `Pawpularity` and `Slow-Adoption Risk` are practical triage proxies. They are **not** proven direct donation-uplift causality without a live shelter pilot. Reference percentiles use exact 101-point empirical OOF quantiles strictly for distribution context (dataset mean `38.039`).
 
+### E. Dynamic INT8 Quantization Gate & Live Browser Telemetry (`experiments/int8_verification.json`)
+To avoid assuming smaller weights automatically improve browser deployment, we ran an automated FP32 vs `quantize_dynamic(QUInt8)` parity gate on `500` real Pawpularity photos (`100` synthetic 5-photo batches, single-thread CPU):
+- **Size:** `3.539 MB` (FP32) vs `1.019 MB` (INT8, `-71.2%`).
+- **Accuracy Collapse:** Embedding cosine similarity collapsed to **`0.0233`**, Pawpularity Spearman rank correlation fell to **`-0.0599`**, 12-flag mean ROC-AUC dropped from **`0.9432` to `0.4864` (`-0.4568`)**, and Top-1 cover agreement in 5-photo batches dropped to **`18%`**.
+- **Latency Regression:** Single-thread CPU inference was **5x slower** (`1.23 ms` FP32 vs `6.14 ms` dynamic QUInt8).
+- **Decision:** Rejected dynamic QUInt8 and retained **`MobileNetV3-Small FP32` (`3.54 MB`)** with immutable edge/browser caching (`Cache-Control: public, max-age=31536000, immutable`). Live desktop browser telemetry measured **`408 ms` initial load / `17 ms` inference** and **`78 ms` warm reload / `7 ms` inference** (`0 bytes` uploaded).
+
+### F. Live Browser Model vs Offline Research Models
+For full transparency, the live web studio runs **`MobileNetV3-Small FP32` (`3.54 MB`) + `4 KB` JSON Slow-Risk model (`AUC 0.6604`)**, while the full `58.3k` LightGBM (`QWK 0.3010`, `Slow-Risk AUC 0.6804`) and `ConvNeXt-Tiny / Swin-T` rows serve strictly as offline research references.
+
 ---
 
 ## 4. Product UX & Digital Fundraising Model
@@ -77,7 +87,7 @@ Adding visual features from all `58,311` photos boosted LightGBM **QWK by +0.070
 RescueReady Studio ships working end-to-end features tested on fresh images:
 - **Batch Multi-Photo Cover Ranker:** Drop up to 8 photos; local ONNX ranks `#1 Best Cover / #2 Backup` and flags composition risks.
 - **Non-Cropping Smart Card Framing:** Auto-detects portrait photos (`aspect < 0.90`) on `Square 1:1` and switches to `Full Photo (No Crop)` with blurred matching backdrop and soft shadow. Landscape images use lower-frame-aware `detectSmartFocalY`, one-click `Auto / Top (Ears) / Center / Low (Snout)` framing presets, manual Focal Y, Zoom, and one-click lighting enhancement inside a mobile-responsive studio layout.
-- **Storytelling & Localization:** Displays optional `Days in Shelter`, 4 editable personality keyword chips, a live client-side scannable QR code (`qrcode.js`), and one-click **English / Bahasa Melayu / Chinese / Tamil** templates (`Square 1:1` & `Story 9:16` PNG exports).
+- **Storytelling, Localization & One-Click Publishing:** Displays optional `Days in Shelter`, 4 editable personality keyword chips, a live client-side scannable QR code (`qrcode.js`) bound to the shelter's official adoption or donation link, and one-click **English / Bahasa Melayu / Chinese / Tamil** templates (`Square 1:1` & `Story 9:16` PNG exports). Volunteers can also click **Copy WhatsApp / IG Caption** for localized ready-to-post text or **Export Kit (ZIP)** (zero-dependency client-side CRC32 ZIP bundling Square PNG, Story PNG, all 4 language captions, and `manifest.csv`).
 - **Digital Fundraising (Zero Pay-to-Boost on Shelters):** Core shelter tools and QR cards remain free forever. Revenue flows from two honest paths (payment checkout simulated in sandbox, clearly labeled):
   1. **Pay-What-You-Want Supporter Packs (`$3 / $10 / $25`):** Pet lovers unlock high-res watermark-free card packs; net proceeds route to allowlisted verified rescues (regional processor and FX fees disclosed transparently, never hard-promising a single global net figure).
   2. **Sponsor-Funded Credit Batches:** Local pet shops/vets sponsor batches of shelter cards with a subtle footer attribution.

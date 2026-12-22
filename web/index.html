@@ -157,8 +157,9 @@
             </div>
           </label>
           <label class="field field-full">
-            <span>Shelter / Adoption Link (encoded into live QR code)</span>
+            <span>Official Shelter Adoption / Donation Link (encoded into live QR &amp; caption)</span>
             <input id="qrUrl" type="url" value="https://rescueready.kittenlabs.dev/#demo-shelter" />
+            <span class="field-hint">Paste your PetFinder.my listing, WhatsApp link, or official shelter donation page.</span>
           </label>
         </div>
 
@@ -225,6 +226,10 @@
 
         <div class="card-actions">
           <button type="button" class="btn btn-primary" id="btnDownloadFree">Download Free Shelter Card (PNG)</button>
+          <div class="card-actions-row">
+            <button type="button" class="btn btn-ghost" id="btnCopyCaption">Copy WhatsApp / IG Caption</button>
+            <button type="button" class="btn btn-ghost" id="btnExportZip">Export Kit (ZIP)</button>
+          </div>
           <button type="button" class="btn btn-amber" id="btnOpenCheckout">Support Demo Shelter Pack (Simulated)</button>
         </div>
         <p class="micro-note">
@@ -358,6 +363,10 @@
           <p class="micro-note">Grouped by RescuerID (n = 14,993; all pet photos in same fold). In 11,577 multi-photo pets, 55.0% had a secondary photo scoring 3+ pts above the chosen cover (+5.8 avg pts).</p>
         </div>
       </div>
+      <div class="parity-banner">
+        <strong>Live Browser Model vs Offline Research Models:</strong> Your browser runs <code>MobileNetV3-Small FP32</code> (<code>3.54 MB</code>, parity <code>1.43e-06</code>, cached immutably after first load) + a <code>4 KB</code> JSON Slow-Risk model (<code>AUC 0.6604</code>). Naive dynamic <code>QUInt8</code> INT8 (<code>1.02 MB</code>) was rejected by our parity gate (embedding cosine <code>0.023</code>, Top-1 cover agreement <code>18%</code>, CPU 5x slower). Full <code>58.3k</code> LightGBM (<code>QWK 0.3010</code>) and <code>ConvNeXt/Swin</code> rows are offline research references.
+        <div id="runtimeTelemetryLine" class="micro-note">Runtime telemetry: waiting for local ONNX session...</div>
+      </div>
     </section>
   </main>
 
@@ -392,6 +401,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.js"></script>
   <script src="./qrcode.js"></script>
+  <script src="./zip-builder.js"></script>
   <script src="./inference.js"></script>
   <script src="./card-renderer.js"></script>
   <script src="./app.js"></script>

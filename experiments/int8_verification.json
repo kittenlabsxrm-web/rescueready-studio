@@ -1,0 +1,97 @@
+{
+  "n_images": 500,
+  "seed": 42,
+  "quant_method": "onnxruntime.quantization.quantize_dynamic(QUInt8)",
+  "fp32_mb": 3.539,
+  "int8_mb": 1.019,
+  "size_reduction_pct": 71.22,
+  "embedding_cosine_mean": 0.02326,
+  "embedding_cosine_min": -0.31189,
+  "score_mae": 7.5219,
+  "score_max_abs_diff": 48.1505,
+  "score_pearson_r": -0.03673,
+  "score_spearman_rho": -0.05989,
+  "fp32_rmse_sample500": 17.7471,
+  "int8_rmse_sample500": 21.368,
+  "rmse_delta": 3.621,
+  "n_eval_flags": 12,
+  "fp32_flag_mean_auc": 0.9432,
+  "int8_flag_mean_auc": 0.4864,
+  "flag_auc_delta": -0.4568,
+  "batch_count": 100,
+  "batch_size": 5,
+  "top1_cover_agreement": 0.18,
+  "mean_batch_spearman": -0.058,
+  "fp32_cpu_ms_1thread": 1.23,
+  "int8_cpu_ms_1thread": 6.14,
+  "gate_thresholds": {
+    "spearman_rho_min": 0.96,
+    "abs_rmse_delta_max": 0.35,
+    "flag_auc_delta_min": -0.015,
+    "top1_cover_agreement_min": 0.85
+  },
+  "passed_gate": false,
+  "recommended_live_variant": "fp32",
+  "per_flag_auc": {
+    "Subject Focus": {
+      "fp32_auc": 0.9894,
+      "int8_auc": 0.2601,
+      "delta": -0.7293
+    },
+    "Eyes": {
+      "fp32_auc": 0.8333,
+      "int8_auc": 0.5198,
+      "delta": -0.3135
+    },
+    "Face": {
+      "fp32_auc": 0.9187,
+      "int8_auc": 0.516,
+      "delta": -0.4027
+    },
+    "Near": {
+      "fp32_auc": 0.9484,
+      "int8_auc": 0.5444,
+      "delta": -0.404
+    },
+    "Action": {
+      "fp32_auc": 1.0,
+      "int8_auc": 0.2782,
+      "delta": -0.7218
+    },
+    "Accessory": {
+      "fp32_auc": 0.9045,
+      "int8_auc": 0.496,
+      "delta": -0.4085
+    },
+    "Group": {
+      "fp32_auc": 0.941,
+      "int8_auc": 0.5203,
+      "delta": -0.4207
+    },
+    "Collage": {
+      "fp32_auc": 1.0,
+      "int8_auc": 0.6824,
+      "delta": -0.3176
+    },
+    "Human": {
+      "fp32_auc": 0.9293,
+      "int8_auc": 0.5863,
+      "delta": -0.3431
+    },
+    "Occlusion": {
+      "fp32_auc": 0.9446,
+      "int8_auc": 0.5092,
+      "delta": -0.4355
+    },
+    "Info": {
+      "fp32_auc": 0.9917,
+      "int8_auc": 0.4094,
+      "delta": -0.5823
+    },
+    "Blur": {
+      "fp32_auc": 0.9179,
+      "int8_auc": 0.5148,
+      "delta": -0.4031
+    }
+  }
+}
