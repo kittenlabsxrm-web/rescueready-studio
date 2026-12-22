@@ -251,7 +251,7 @@ def main():
             "img": shot_framing,
             "badge": "BATCH & FRAMING",
             "title": "Rank Multi-Photo Covers & Frame Pets Without Cropping",
-            "subtitle": "55.0% of 11,577 multi-photo pets had a secondary shot 3+ pts above cover  ·  Auto / Top / Center / Low presets",
+            "subtitle": "94 -> 36 live 4-photo batch demo  ·  55.0% of 11,577 archive pets had stronger backup  ·  Auto / Top / Center / Low",
             "voice": "Volunteers usually take several smartphone photos for every rescue pet. Across eleven thousand five hundred multi-photo listings in the PetFinder archive, fifty-five percent had a secondary photo scoring at least three points higher than the cover. Dropping up to eight photos ranks the strongest cover locally, flags risks like group shots or blur, and gives one-click Auto, Top, Center, and Low framing presets plus no-crop portrait mode.",
         },
         {
@@ -259,7 +259,7 @@ def main():
             "img": shot_multilang,
             "badge": "4 LANGUAGES",
             "title": "Adoption Cards in English, BM, Chinese & Tamil",
-            "subtitle": "EN / BM / Chinese / Tamil frames, localized chips & bios  ·  Live QR code  ·  Square 1:1 & Story 9:16 PNGs",
+            "subtitle": "EN / BM / Chinese / Tamil cards, live QR, Copy Caption & ZIP Kit  ·  Square 1:1 & Story 9:16 PNGs",
             "voice": "Each card turns raw photos into a clear, shareable story with optional waiting days, up to four editable personality chips, and a real client-side QR code linking straight to the shelter page. Because PetFinder.my serves a multilingual community, volunteers can switch card frames between English, Bahasa Melayu, Chinese, and Tamil in one click, and download Square or Story PNGs free forever.",
         },
         {

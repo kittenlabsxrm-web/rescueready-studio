@@ -1,6 +1,7 @@
 # RescueReady Studio: Zero-Inference-Cost Multimodal Pet Photo Coach & Honest Digital Fundraising
 
 **Live Working App:** https://rescueready.kittenlabs.dev (no signup, 100% browser-local ONNX)  
+**Demo Video (2:57, English Subtitles):** https://youtu.be/ImcqYStInOs  
 **Target Awards:** Main Track + Budget Deployment Award ($5,000)  
 **Open-Source Code (MIT):** https://github.com/kittenlabsxrm-web/rescueready-studio  
 **Compliance:** Zero live PetFinder.my scraping; zero physical merchandise; all starter data used strictly offline for training and honest evaluation.
@@ -75,7 +76,7 @@ To avoid assuming smaller weights automatically improve browser deployment, we r
 - **Size:** `3.539 MB` (FP32) vs `1.019 MB` (INT8, `-71.2%`).
 - **Accuracy Collapse:** Embedding cosine similarity collapsed to **`0.0233`**, Pawpularity Spearman rank correlation fell to **`-0.0599`**, 12-flag mean ROC-AUC dropped from **`0.9432` to `0.4864` (`-0.4568`)**, and Top-1 cover agreement in 5-photo batches dropped to **`18%`**.
 - **Latency Regression:** Single-thread CPU inference was **5x slower** (`1.23 ms` FP32 vs `6.14 ms` dynamic QUInt8).
-- **Decision:** Rejected dynamic QUInt8 and retained **`MobileNetV3-Small FP32` (`3.54 MB`)** with immutable edge/browser caching (`Cache-Control: public, max-age=31536000, immutable`). Live desktop browser telemetry measured **`408 ms` initial load / `17 ms` inference** and **`78 ms` warm reload / `7 ms` inference** (`0 bytes` uploaded).
+- **Decision:** Rejected dynamic QUInt8 and retained **`MobileNetV3-Small FP32` (`3.54 MB`)** with immutable edge/browser caching (`Cache-Control: public, max-age=31536000, immutable`). Live desktop browser telemetry measured **`408 ms` initial load / `17 ms` inference** and **`70 ms` warm reload / `6 ms` inference** (`0 bytes` uploaded).
 
 ### F. Live Browser Model vs Offline Research Models
 For full transparency, the live web studio runs **`MobileNetV3-Small FP32` (`3.54 MB`) + `4 KB` JSON Slow-Risk model (`AUC 0.6604`)**, while the full `58.3k` LightGBM (`QWK 0.3010`, `Slow-Risk AUC 0.6804`) and `ConvNeXt-Tiny / Swin-T` rows serve strictly as offline research references.
@@ -84,10 +85,10 @@ For full transparency, the live web studio runs **`MobileNetV3-Small FP32` (`3.5
 
 ## 4. Product UX & Digital Fundraising Model
 
-RescueReady Studio ships working end-to-end features tested on fresh images:
-- **Batch Multi-Photo Cover Ranker:** Drop up to 8 photos; local ONNX ranks `#1 Best Cover / #2 Backup` and flags composition risks.
-- **Non-Cropping Smart Card Framing:** Auto-detects portrait photos (`aspect < 0.90`) on `Square 1:1` and switches to `Full Photo (No Crop)` with blurred matching backdrop and soft shadow. Landscape images use lower-frame-aware `detectSmartFocalY`, one-click `Auto / Top (Ears) / Center / Low (Snout)` framing presets, manual Focal Y, Zoom, and one-click lighting enhancement inside a mobile-responsive studio layout.
-- **Storytelling, Localization & One-Click Publishing:** Displays optional `Days in Shelter`, 4 editable personality keyword chips, a live client-side scannable QR code (`qrcode.js`) bound to the shelter's official adoption or donation link, and one-click **English / Bahasa Melayu / Chinese / Tamil** templates (`Square 1:1` & `Story 9:16` PNG exports). Volunteers can also click **Copy WhatsApp / IG Caption** for localized ready-to-post text or **Export Kit (ZIP)** (zero-dependency client-side CRC32 ZIP bundling Square PNG, Story PNG, all 4 language captions, and `manifest.csv`).
+RescueReady Studio ships working end-to-end features verified on desktop (`1440x900`) and mobile (`390x844`):
+- **Batch Multi-Photo Cover Ranker & 1-Click 4-Photo Demo:** Drop up to 8 photos; local ONNX ranks `#1 Best Cover / #2 Backup` using a calibrated **Photo Quality Score** (`0-100`, fusing 12-flag ONNX probabilities with real exposure/sharpness telemetry) and flags risks like blur or occlusion. Visitors can also click **Try 4-Photo Batch Demo** to watch real browser-local ONNX rank clean daylight (`94/100`), dim light (`73/100`), cage-bar occlusion (`55/100`), and blur (`36/100`) live.
+- **Non-Cropping Smart Card Framing & Pixel Auto-Enhance:** Auto-detects portrait photos (`aspect < 0.90`) on `Square 1:1` and switches to `Full Photo (No Crop)` with blurred matching backdrop and soft shadow. Landscape images use lower-frame-aware `detectSmartFocalY`, one-click `Auto / Top / Center / Low` framing presets, manual Focal Y/Zoom, **3 card themes** (`Forest Teal`, `Warm Terracotta`, `Sky Slate`), and cross-browser **adaptive pixel LUT auto-enhance** that visibly lifts dim shelter photos on both preview and exported PNG.
+- **Adopter-First Storytelling, Localization & One-Click Publishing:** Public posters show `FREE TO ADOPT` / `FEE MYR XXX` (no internal ML score on the poster), optional `Location` (city/state), unobstructed pet photos (`Waiting X days` tucked bottom-right), grapheme-safe auto-sizing & ellipsis (`Intl.Segmenter`), editable shelter name (`localStorage` persisted), **New Pet** one-click reset, custom-bio language-mismatch notice, and a validated `http/https` client-side QR code (`4`-module quiet zone) bound to the shelter's official adoption or donation link. Switch between **English / Bahasa Melayu / Chinese / Tamil** (`Square 1:1` & IG-safe `Story 9:16` PNGs), click **Copy WhatsApp / IG Caption**, or download **Export Kit (ZIP)** (zero-dependency CRC32 ZIP bundling Square PNG, Story PNG, all 4 language captions, and `manifest.csv`).
 - **Digital Fundraising (Zero Pay-to-Boost on Shelters):** Core shelter tools and QR cards remain free forever. Revenue flows from two honest paths (payment checkout simulated in sandbox, clearly labeled):
   1. **Pay-What-You-Want Supporter Packs (`$3 / $10 / $25`):** Pet lovers unlock high-res watermark-free card packs; net proceeds route to allowlisted verified rescues (regional processor and FX fees disclosed transparently, never hard-promising a single global net figure).
   2. **Sponsor-Funded Credit Batches:** Local pet shops/vets sponsor batches of shelter cards with a subtle footer attribution.
@@ -111,4 +112,5 @@ RescueReady Studio ships working end-to-end features tested on fresh images:
 - **Live Demo:** https://rescueready.kittenlabs.dev
 - **Full Experiment Logs:** `experiments/EXPERIMENT_HISTORY.md`, `experiments/backbone_pareto.json`, `experiments/run_02_metrics_report.json`
 - **Source Code (MIT):** https://github.com/kittenlabsxrm-web/rescueready-studio (full ML pipeline, benchmarks, and 4-language `EN / BM / ZH / TA` web studio)
-- **Next Milestones Before Close:** Share the English-subtitled v2 demo video and recruit 1 to 2 small rescues for honest real-world pilot feedback before the February 28, 2027 deadline.
+- **Security & Hardening:** Pure DOM `textContent` rendering (zero `innerHTML` interpolation), strict QR URL protocol validation (`http/https`, 240-char cap), automatic `1400px` image downscaling with `URL.revokeObjectURL` cleanup, keyboard-accessible dropzone & modals (`Escape` + backdrop close), inline SVG favicon, and OpenGraph social previews.
+- **Next Milestones Before Close:** Collect honest usability feedback from initial Malaysian rescue outreach (`3` rescues contacted for blunt review) and attach any authorized quotes before the February 28, 2027 deadline.
